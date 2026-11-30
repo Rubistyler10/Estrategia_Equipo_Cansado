@@ -25,11 +25,20 @@ public class GlobalAIController : MonoBehaviour
     [Min(0f)] public float baseDangerInfluence = 3f;
 
     [Header("Recursos: solo si compensan")]
-    [Min(0)] public int maxDistanceToResource = 5;
-    [Min(0)] public int maxDetourToResource = 3;
+    [Min(0)] public int maxDistanceToResource = 12;
+    [Min(0)] public int maxDetourToResource = 8;
+    [Min(0f)] public float targetPersistenceBonus = 3f;
     [Min(0f)] public float maxEnemyInfluenceOnResource = 4f;
     [Min(0f)] public float resourceDangerWeight = 2f;
     [Min(0)] public int lowFoodThreshold = 7;
+
+    [Header("Conservar recursos ya conquistados")]
+    [Min(0)] public int maxResourceCollectors = 2;
+    [Min(0)] public int minUnitsReservedForCombat = 2;
+    [Min(0)] public int maxCollectorsDuringEmergency = 1;
+    [Min(0)] public int abandonResourceWhenEnemyAtDistance = 1;
+    [Min(0f)] public float maxEnemyInfluenceToHold = 5f;
+    [Min(1)] public int resourceHoldBasePriority = 80;
 
     [Header("Necesidad de refuerzos")]
     [Min(1)] public int desiredArmySize = 5;
@@ -42,7 +51,7 @@ public class GlobalAIController : MonoBehaviour
     [Range(0.5f, 2f)] public float expansionWeight = 1f;
 
     // Ruben podra cambiar estos pesos sin tocar el arbol ni la Blackboard.
-    // No introducimos azar aqui: el WeightedSelector del equipo aun no esta implementado.
+    // No introducimos azar aqui: los pesos se utilizan en las prioridades.
     public void SetPersonalityWeights(float defense, float attack,
         float resource, float expansion)
     {
@@ -64,11 +73,37 @@ public class GlobalAIController : MonoBehaviour
     public Blackboard SharedBlackboard { get; private set; }
     public event Action<Blackboard> ObjectivesUpdated;
 
+    // La Blackboard del equipo solo permite UNA entrada por ObjectiveTypes.
+    // La lista complementaria permite transmitir varias posiciones a mantener
+    // SIN modificar la Blackboard de Ruben.
+    public struct ResourceHoldOrder
+    {
+        public readonly GridNode targetNode;
+        public readonly AnimalUnit assignedUnit;
+        public readonly int priority;
+        public ResourceHoldOrder(GridNode node, AnimalUnit unit, int priority)
+        {
+            targetNode = node;
+            assignedUnit = unit;
+            this.priority = priority;
+        }
+    }
+
+    private readonly System.Collections.Generic.List<ResourceHoldOrder> holdOrders =
+        new System.Collections.Generic.List<ResourceHoldOrder>();
+    public System.Collections.Generic.IReadOnlyList<ResourceHoldOrder> ResourceHoldOrders
+        => holdOrders.AsReadOnly();
+    public int HeldResourceCount => holdOrders.Count;
+    public GridNode CurrentCaptureTarget => bestResourceNode;
+
     private BehaviourTask root;
     private PlayerBase ownBase;
     private PlayerBase enemyBase;
     private AnimalUnit closestThreat;
     private GridNode bestResourceNode;
+    private GridNode previousCaptureTarget;
+    private int ownedResourceCount;
+    private int releasableResourceCount;
     private bool dangerCritical;
     private bool dangerAlert;
     private int friendlyCount;
@@ -82,11 +117,15 @@ public class GlobalAIController : MonoBehaviour
         ResolveReferences();
         SharedBlackboard = new Blackboard(influenceMap, aiPlayerId);
 
-        // Un solo arbol. Cada rama publica varias ordenes compatibles.
-        root = new Selector(
-            new Sequencer(new IsCritical(this), new PublishCritical(this)),
-            new Sequencer(new IsOnAlert(this), new PublishAlert(this)),
-            new PublishNormal(this)
+        // Selector de estrategia + una tarea independiente de retencion
+        // de recursos. Ambas etapas pertenecen al arbol de comportamiento.
+        root = new Sequencer(
+            new Selector(
+                new Sequencer(new IsCritical(this), new PublishCritical(this)),
+                new Sequencer(new IsOnAlert(this), new PublishAlert(this)),
+                new PublishNormal(this)
+            ),
+            new PublishRetentionTask(this)
         );
         root.BindBlackboard(SharedBlackboard);
     }
@@ -136,8 +175,18 @@ public class GlobalAIController : MonoBehaviour
                 " | Aliados: " + friendlyCount + " | Rivales: " + enemyCount +
                 " | Alimentos: " + food +
                 " | Reclutar recomendado: " + NeedsReinforcements +
+                " | Recursos propios: " + ownedResourceCount +
+                " | Mantener: " + HeldResourceCount +
+                " | Disponibles para reasignar: " + releasableResourceCount +
                 " | Objetivos: " + SharedBlackboard.GetAllObjectives().Count);
             LogObjectives();
+        }
+        if (showDecisionLogs)
+        {
+            foreach (ResourceHoldOrder order in holdOrders)
+                Debug.Log("[IA GLOBAL][MANTENER RECURSO] " + order.assignedUnit.name +
+                    " en (" + order.targetNode.gridX + ", " + order.targetNode.gridZ +
+                    ") | prioridad " + order.priority);
         }
         ObjectivesUpdated?.Invoke(SharedBlackboard);
     }
@@ -171,6 +220,9 @@ public class GlobalAIController : MonoBehaviour
         enemyBase = null;
         closestThreat = null;
         bestResourceNode = null;
+        holdOrders.Clear();
+        ownedResourceCount = 0;
+        releasableResourceCount = 0;
         friendlyCount = 0;
         enemyCount = 0;
         dangerCritical = false;
@@ -225,11 +277,18 @@ public class GlobalAIController : MonoBehaviour
                               enemyCount >= friendlyCount + 2;
         CanAffordRecruitment = resourceManager != null && food >= cheapestRecruitCost;
 
-        // Buscar solo alimento cercano y de camino a la base enemiga.
-        // Es una puntuacion aproximada (no comprueba la ruta exacta).
+        ResourceZone[] zones = FindObjectsByType<ResourceZone>(FindObjectsSortMode.None);
+        // 1) Primero evaluar los recursos propios. Sus recolectores pueden ser
+        // reservados para que las otras tareas no los manden a otro sitio.
+        BuildResourceHoldOrders(zones, allUnits, enemyId);
+
+        // 2) Buscar recursos nuevos con las UNIDADES NO RESERVADAS.
+        // Distancia/desvio aproximados, no A*: la validacion real de rutas
+        // queda para la IA Estrategica y el pathfinding.
         float lowestScore = float.PositiveInfinity;
-        foreach (ResourceZone zone in FindObjectsByType<ResourceZone>(FindObjectsSortMode.None))
+        foreach (ResourceZone zone in zones)
         {
+            if (zone == null || !zone.isActiveAndEnabled) continue;
             GridNode node = zone.GetNode();
             if (node == null || !node.isWalkable || node.isOccupied ||
                 zone.GetOccupyingPlayer() != 0) continue;
@@ -241,7 +300,7 @@ public class GlobalAIController : MonoBehaviour
 
             foreach (AnimalUnit unit in allUnits)
             {
-                if (!IsLivingUnit(unit)) continue;
+                if (!IsLivingUnit(unit) || IsReservedCollector(unit)) continue;
                 PlayerOwnership owner = unit.GetComponent<PlayerOwnership>();
                 if (owner == null || owner.playerId != aiPlayerId ||
                     unit.GetTerrainCost(node.terrainType) == int.MaxValue) continue;
@@ -255,6 +314,11 @@ public class GlobalAIController : MonoBehaviour
 
                 float score = distanceToResource + detour * 2f +
                               Mathf.Max(0f, enemyInfluence) * resourceDangerWeight;
+                // Preferir el objetivo anterior si sigue siendo seguro y
+                // razonable, evitando cambios de destino por diferencias minimas.
+                if (node == previousCaptureTarget)
+                    score -= targetPersistenceBonus;
+
                 if (bestResourceNode == null || score < lowestScore - 0.001f ||
                     (Mathf.Abs(score - lowestScore) <= 0.001f &&
                      ComesBefore(node, bestResourceNode)))
@@ -264,7 +328,92 @@ public class GlobalAIController : MonoBehaviour
                 }
             }
         }
+        previousCaptureTarget = bestResourceNode;
         return true;
+    }
+
+    private sealed class HoldCandidate
+    {
+        public GridNode node;
+        public AnimalUnit animal;
+        public float risk;
+    }
+
+    private void BuildResourceHoldOrders(ResourceZone[] zones,
+        AnimalUnit[] units, int enemyId)
+    {
+        var candidates = new System.Collections.Generic.List<HoldCandidate>();
+        foreach (ResourceZone zone in zones)
+        {
+            if (zone == null || !zone.isActiveAndEnabled ||
+                zone.GetOccupyingPlayer() != aiPlayerId) continue;
+            GridNode node = zone.GetNode();
+            if (node == null || node.occupant == null) continue;
+            AnimalUnit animal = node.occupant.GetComponent<AnimalUnit>();
+            if (!IsLivingUnit(animal) || animal.CurrentNode != node) continue;
+            ownedResourceCount++;
+
+            float enemyInfluence = 0f;
+            if (influenceMap != null)
+                influenceMap.TryGetInfluence(enemyId, node, out enemyInfluence);
+
+            int nearestEnemy = int.MaxValue;
+            foreach (AnimalUnit other in units)
+            {
+                if (!IsLivingUnit(other)) continue;
+                PlayerOwnership owner = other.GetComponent<PlayerOwnership>();
+                if (owner == null || owner.playerId != enemyId) continue;
+                nearestEnemy = Mathf.Min(nearestEnemy,
+                    Distance(node, other.CurrentNode));
+            }
+
+            // Una zona amenazada no se conserva a toda costa: dejamos a
+            // Tomás libertad para retirar al recolector o protegerlo.
+            if (enemyInfluence > maxEnemyInfluenceToHold ||
+                nearestEnemy <= abandonResourceWhenEnemyAtDistance)
+                continue;
+
+            candidates.Add(new HoldCandidate {
+                node = node, animal = animal, risk = enemyInfluence
+            });
+        }
+
+        // Orden fijo y reproducible: primero las mas seguras,
+        // despues coordenadas. Independiente del orden del motor Unity.
+        candidates.Sort((a, b) => {
+            int cmp = a.risk.CompareTo(b.risk);
+            return cmp != 0 ? cmp :
+                a.node.gridX != b.node.gridX
+                ? a.node.gridX.CompareTo(b.node.gridX)
+                : a.node.gridZ.CompareTo(b.node.gridZ);
+        });
+
+        // Si solo queda un recolector y la base esta segura, preferimos
+        // conservarlo antes que abandonar una fuente de comida gratuita.
+        int minimumIfSafe = !dangerCritical && candidates.Count > 0 ? 1 : 0;
+        int slots = Mathf.Min(maxResourceCollectors,
+            Mathf.Max(minimumIfSafe, friendlyCount - minUnitsReservedForCombat));
+        if (dangerCritical)
+            slots = Mathf.Min(slots, maxCollectorsDuringEmergency);
+
+        int priority = Weighted(resourceHoldBasePriority +
+            (food < lowFoodThreshold ? 10 : 0), resourceWeight);
+        if (dangerCritical) priority = Mathf.Min(90, priority);
+
+        for (int i = 0; i < Mathf.Min(slots, candidates.Count); i++)
+        {
+            var candidate = candidates[i];
+            holdOrders.Add(new ResourceHoldOrder(
+                candidate.node, candidate.animal, priority));
+        }
+        releasableResourceCount = ownedResourceCount - holdOrders.Count;
+    }
+
+    private bool IsReservedCollector(AnimalUnit animal)
+    {
+        foreach (var instruction in holdOrders)
+            if (instruction.assignedUnit == animal) return true;
+        return false;
     }
 
     private void PublishOrders(int defencePriority, int threatPriority,
@@ -322,6 +471,20 @@ public class GlobalAIController : MonoBehaviour
         }
     }
 
+    // Tarea de arbol distinta de las ramas ofensiva/defensiva:
+    // publica una orden compatible para proteger al primer recolector.
+    // Las instrucciones de quedarse quieto para TODOS estan en holdOrders.
+    private void PublishResourceRetentionOrders()
+    {
+        if (holdOrders.Count == 0) return;
+        ResourceHoldOrder collector = holdOrders[0];
+        SharedBlackboard.SetObjective(Blackboard.ObjectiveTypes.DefendAllyUnit,
+            collector.priority, 1, turnManager.turnNumber,
+            targetTile: collector.targetNode,
+            targetUnit: collector.assignedUnit,
+            overrideExisting: true);
+    }
+
     private void MakeCriticalPlan()
     {
         PublishOrders(100, 90, 40, 20, 70);
@@ -364,6 +527,16 @@ public class GlobalAIController : MonoBehaviour
         public IsOnAlert(GlobalAIController ai) { this.ai = ai; }
         public override TerminationType Run() => ai.dangerAlert
             ? TerminationType.SUCCESS : TerminationType.FAILURE;
+    }
+    private sealed class PublishRetentionTask : BehaviourTask
+    {
+        private readonly GlobalAIController ai;
+        public PublishRetentionTask(GlobalAIController ai) { this.ai = ai; }
+        public override TerminationType Run()
+        {
+            ai.PublishResourceRetentionOrders();
+            return TerminationType.SUCCESS;
+        }
     }
     private sealed class PublishCritical : BehaviourTask
     {

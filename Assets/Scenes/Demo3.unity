@@ -105902,6 +105902,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StrategicAIController
   globalAI: {fileID: 1192658204}
+  pauseBeforeMoveSeconds: 0
+  pauseAfterMoveSeconds: 0
+  waitForTurnBanner: 1
 --- !u!4 &638010025
 Transform:
   m_ObjectHideFlags: 0
@@ -233291,6 +233294,7 @@ MonoBehaviour:
   showInfluenceGizmos: 1
   exclusiveVisualization: 1
   displayMode: 0
+  displayLayer: 0
   showInfluenceValues: 1
   maxVisibleInfluence: 5
   gizmoHeight: 0.15

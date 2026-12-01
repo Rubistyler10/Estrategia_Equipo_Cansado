@@ -10,9 +10,14 @@ internal sealed class StrategicAIContext
     public readonly int PlayerId;
     public readonly List<KeyValuePair<Blackboard.ObjectiveTypes, Blackboard.ObjectiveData>> Objectives = new();
     public readonly HashSet<AnimalUnit> Reserved = new();
+    public readonly HashSet<AnimalUnit> UsedUnits = new();
+    public readonly HashSet<Blackboard.ObjectiveTypes> CompletedObjectives = new();
     public AnimalUnit SelectedUnit;
     public GridNode Destination;
     public List<GridNode> TacticalPath;
+    public Blackboard.ObjectiveTypes SelectedObjective;
+    public AnimalUnit TargetUnit;
+    public PlayerBase TargetBase;
 
     public StrategicAIContext(TurnManager turns, GlobalAIController global, int playerId)
     {
@@ -27,7 +32,9 @@ internal sealed class StrategicAIContext
     {
         return Object.FindObjectsByType<AnimalUnit>(FindObjectsSortMode.None)
             .Where(u => u.isActiveAndEnabled && u.CurrentNode != null && !u.IsDead &&
-                        u.CurrentHealth > 0 && u.CanMove() && !Reserved.Contains(u) && Turns.CanUnitAct(u))
+                        u.CurrentHealth > 0 && u.CanMove() &&
+                        !Reserved.Contains(u) && !UsedUnits.Contains(u) &&
+                        Turns.CanUnitAct(u))
             .OrderBy(u => u.CurrentNode.gridX).ThenBy(u => u.CurrentNode.gridZ);
     }
 }

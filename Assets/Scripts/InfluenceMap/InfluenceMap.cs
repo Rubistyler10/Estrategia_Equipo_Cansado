@@ -7,6 +7,16 @@ public enum InfluenceDisplayMode
     Player2
 }
 
+public enum InfluenceLayer
+{
+    CombatStrength,
+    Threat,
+    Support,
+    ResourceValue,
+    OwnBaseObjective,
+    EnemyBaseObjective
+}
+
 public class InfluenceMap : MonoBehaviour
 {
     public static bool SuppressOtherDebugGizmos { get; private set; }
@@ -21,6 +31,7 @@ public class InfluenceMap : MonoBehaviour
     public bool showInfluenceGizmos = true;
     public bool exclusiveVisualization = true;
     public InfluenceDisplayMode displayMode = InfluenceDisplayMode.Both;
+    public InfluenceLayer displayLayer = InfluenceLayer.CombatStrength;
     public bool showInfluenceValues = true;
     [Min(0.01f)] public float maxVisibleInfluence = 5f;
     [Min(0f)] public float gizmoHeight = 0.15f;
@@ -31,8 +42,9 @@ public class InfluenceMap : MonoBehaviour
     public Color player2Color = new Color(1f, 0f, 0f);
     public Color overlapColor = new Color(0.65f, 0f, 1f);
 
-    private float[,] player1Influence;
-    private float[,] player2Influence;
+    private const int InfluenceLayerCount = 6;
+    private float[][,] player1Layers;
+    private float[][,] player2Layers;
     private Camera gameCamera;
 
     private void Awake()
@@ -82,16 +94,15 @@ public class InfluenceMap : MonoBehaviour
 
         int width = grid.GetLength(0);
         int depth = grid.GetLength(1);
-        if (player1Influence == null ||
-            player1Influence.GetLength(0) != width ||
-            player1Influence.GetLength(1) != depth)
+        if (!HasGridSize(player1Layers, width, depth) ||
+            !HasGridSize(player2Layers, width, depth))
         {
-            player1Influence = new float[width, depth];
-            player2Influence = new float[width, depth];
+            player1Layers = CreateLayers(width, depth);
+            player2Layers = CreateLayers(width, depth);
         }
 
-        Clear(player1Influence);
-        Clear(player2Influence);
+        ClearLayers(player1Layers);
+        ClearLayers(player2Layers);
 
         AnimalUnit[] units =
             FindObjectsByType<AnimalUnit>(FindObjectsSortMode.None);
@@ -114,14 +125,88 @@ public class InfluenceMap : MonoBehaviour
 
             float strength = (unit.attack + unit.defense) *
                 (unit.CurrentHealth / (float)unit.maxHealth);
-            AccumulateUnitInfluence(
-                owner.playerId == 1
-                    ? player1Influence
-                    : player2Influence,
+            float healthRatio = unit.CurrentHealth / (float)unit.maxHealth;
+            float[][,] layers = GetPlayerLayers(owner.playerId);
+            AccumulateInfluence(
+                layers[(int)InfluenceLayer.CombatStrength],
                 unit.CurrentNode,
                 strength,
                 width,
                 depth
+            );
+            AccumulateInfluence(
+                layers[(int)InfluenceLayer.Threat],
+                unit.CurrentNode,
+                unit.attack * healthRatio,
+                width,
+                depth
+            );
+            AccumulateInfluence(
+                layers[(int)InfluenceLayer.Support],
+                unit.CurrentNode,
+                (unit.defense + unit.attack * 0.5f) * healthRatio,
+                width,
+                depth
+            );
+        }
+
+        AccumulateResourceValues(width, depth);
+        AccumulateBaseObjectives(width, depth);
+    }
+
+    private void AccumulateResourceValues(int width, int depth)
+    {
+        ResourceZone[] zones =
+            FindObjectsByType<ResourceZone>(FindObjectsSortMode.None);
+
+        foreach (ResourceZone zone in zones)
+        {
+            if (zone == null || !zone.isActiveAndEnabled)
+                continue;
+
+            GridNode node = zone.GetNode();
+            if (node == null || !node.isWalkable || node.isOccupied ||
+                zone.GetOccupyingPlayer() != 0 || zone.foodPerTurn <= 0)
+            {
+                continue;
+            }
+
+            float value = zone.foodPerTurn;
+            AccumulateInfluence(
+                player1Layers[(int)InfluenceLayer.ResourceValue],
+                node, value, width, depth
+            );
+            AccumulateInfluence(
+                player2Layers[(int)InfluenceLayer.ResourceValue],
+                node, value, width, depth
+            );
+        }
+    }
+
+    private void AccumulateBaseObjectives(int width, int depth)
+    {
+        PlayerBase[] bases =
+            FindObjectsByType<PlayerBase>(FindObjectsSortMode.None);
+
+        foreach (PlayerBase playerBase in bases)
+        {
+            if (playerBase == null || !playerBase.isActiveAndEnabled ||
+                playerBase.IsDestroyed || playerBase.CurrentNode == null ||
+                (playerBase.playerId != 1 && playerBase.playerId != 2))
+            {
+                continue;
+            }
+
+            int enemyId = playerBase.playerId == 1 ? 2 : 1;
+            AccumulateInfluence(
+                GetPlayerLayers(playerBase.playerId)
+                    [(int)InfluenceLayer.OwnBaseObjective],
+                playerBase.CurrentNode, 1f, width, depth
+            );
+            AccumulateInfluence(
+                GetPlayerLayers(enemyId)
+                    [(int)InfluenceLayer.EnemyBaseObjective],
+                playerBase.CurrentNode, 1f, width, depth
             );
         }
     }
@@ -129,9 +214,19 @@ public class InfluenceMap : MonoBehaviour
     public bool TryGetInfluence(
         int playerId, GridNode node, out float influence)
     {
+        return TryGetInfluence(
+            playerId, InfluenceLayer.CombatStrength, node, out influence
+        );
+    }
+
+    public bool TryGetInfluence(
+        int playerId, InfluenceLayer layer, GridNode node,
+        out float influence)
+    {
         influence = 0f;
         if (gridManager == null || gridManager.Grid == null ||
-            node == null || (playerId != 1 && playerId != 2))
+            node == null || (playerId != 1 && playerId != 2) ||
+            !IsValidLayer(layer))
         {
             return false;
         }
@@ -144,17 +239,50 @@ public class InfluenceMap : MonoBehaviour
             return false;
         }
 
-        float[,] map = playerId == 1
-            ? player1Influence
-            : player2Influence;
-        if (map == null)
+        float[][,] layers = GetPlayerLayers(playerId);
+        if (layers == null)
             return false;
 
-        influence = map[node.gridX, node.gridZ];
+        influence = layers[(int)layer][node.gridX, node.gridZ];
         return true;
     }
 
-    private void AccumulateUnitInfluence(
+    private float[][,] GetPlayerLayers(int playerId)
+    {
+        return playerId == 1 ? player1Layers : player2Layers;
+    }
+
+    private static bool IsValidLayer(InfluenceLayer layer)
+    {
+        return (int)layer >= 0 && (int)layer < InfluenceLayerCount;
+    }
+
+    private static bool HasGridSize(float[][,] layers, int width, int depth)
+    {
+        if (layers == null || layers.Length != InfluenceLayerCount)
+            return false;
+
+        foreach (float[,] layer in layers)
+        {
+            if (layer == null || layer.GetLength(0) != width ||
+                layer.GetLength(1) != depth)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static float[][,] CreateLayers(int width, int depth)
+    {
+        float[][,] layers = new float[InfluenceLayerCount][,];
+        for (int i = 0; i < layers.Length; i++)
+            layers[i] = new float[width, depth];
+        return layers;
+    }
+
+    private void AccumulateInfluence(
         float[,] map,
         GridNode origin,
         float strength,
@@ -189,12 +317,15 @@ public class InfluenceMap : MonoBehaviour
         }
     }
 
-    private static void Clear(float[,] map)
+    private static void ClearLayers(float[][,] layers)
     {
-        for (int x = 0; x < map.GetLength(0); x++)
+        foreach (float[,] map in layers)
         {
-            for (int z = 0; z < map.GetLength(1); z++)
-                map[x, z] = 0f;
+            for (int x = 0; x < map.GetLength(0); x++)
+            {
+                for (int z = 0; z < map.GetLength(1); z++)
+                    map[x, z] = 0f;
+            }
         }
     }
 
@@ -202,7 +333,7 @@ public class InfluenceMap : MonoBehaviour
     {
         if (!showInfluenceGizmos || gridManager == null ||
             gridManager.Grid == null ||
-            player1Influence == null || player2Influence == null)
+            player1Layers == null || player2Layers == null)
         {
             return;
         }
@@ -214,8 +345,10 @@ public class InfluenceMap : MonoBehaviour
         {
             for (int z = 0; z < grid.GetLength(1); z++)
             {
-                float player1 = player1Influence[x, z];
-                float player2 = player2Influence[x, z];
+                float player1 =
+                    player1Layers[(int)displayLayer][x, z];
+                float player2 =
+                    player2Layers[(int)displayLayer][x, z];
 
                 if (displayMode == InfluenceDisplayMode.Player1)
                     player2 = 0f;
@@ -286,17 +419,17 @@ public class InfluenceMap : MonoBehaviour
         GridNode node =
             gridManager.GetNodeFromWorldPosition(worldPosition);
         if (node == null ||
-            !TryGetInfluence(1, node, out float player1) ||
-            !TryGetInfluence(2, node, out float player2))
+            !TryGetInfluence(1, displayLayer, node, out float player1) ||
+            !TryGetInfluence(2, displayLayer, node, out float player2))
         {
             return;
         }
 
         string values = displayMode == InfluenceDisplayMode.Player1
-            ? "P1: " + player1.ToString("0.00")
+            ? displayLayer + " P1: " + player1.ToString("0.00")
             : displayMode == InfluenceDisplayMode.Player2
-                ? "P2: " + player2.ToString("0.00")
-                : "P1: " + player1.ToString("0.00") +
+                ? displayLayer + " P2: " + player2.ToString("0.00")
+                : displayLayer + " P1: " + player1.ToString("0.00") +
                   "   P2: " + player2.ToString("0.00");
 
         const float boxWidth = 170f;

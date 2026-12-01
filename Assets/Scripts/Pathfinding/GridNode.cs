@@ -16,18 +16,11 @@ public class GridNode
 
     public List<GridNode> neighbors = new List<GridNode>();
 
-    // Valores utilizados por A*
+    // Coste acumulado desde el nodo inicial en la busqueda de Dijkstra.
     public float gCost;
-    public float hCost;
 
     // Nodo desde el que hemos llegado.
     public GridNode parent;
-
-    // Coste total estimado.
-    public float fCost
-    {
-        get { return gCost + hCost; }
-    }
 
     public GridNode(Vector3 position, bool walkable, int x, int z)
     {
@@ -43,7 +36,6 @@ public class GridNode
         gridZ = z;
 
         gCost = float.PositiveInfinity;
-        hCost = 0f;
         parent = null;
     }
 }

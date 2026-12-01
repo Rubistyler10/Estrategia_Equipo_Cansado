@@ -18,7 +18,7 @@ public class AnimalUnit : MonoBehaviour
     public AnimalType animalType;
     public GridManager gridManager;
 
-    public AStarPathfinding pathfinding;
+    public DijkstraPathfinding pathfinding;
 
     [Header("Animaciones")]
     public Animator animator;
@@ -42,6 +42,7 @@ public class AnimalUnit : MonoBehaviour
     [Min(1)] public int desertMovementCost = 2;
     [Min(1)] public int snowMovementCost = 2;
     [Min(1)] public int waterMovementCost = 1;
+    private const float DiagonalMovementCostMultiplier = 1.4f;
 
     [Header("Estadisticas de combate")]
     [Min(1)] public int maxHealth = 10;
@@ -79,7 +80,7 @@ public class AnimalUnit : MonoBehaviour
             gridManager = FindFirstObjectByType<GridManager>();
         
         if (pathfinding == null)
-            pathfinding = FindFirstObjectByType<AStarPathfinding>();
+            pathfinding = FindFirstObjectByType<DijkstraPathfinding>();
 
         if (animator == null)
             animator = GetComponentInChildren<Animator>();
@@ -180,7 +181,7 @@ public void Drop(GridNode destination)
 }
 
 /// <summary>
-/// Requests an A* route and moves this unit as far along it as its movement
+/// Requests a Dijkstra route and moves this unit as far along it as its movement
 /// allowance permits. The caller supplies the objective for this turn.
 /// </summary>
 public bool MoveTowardsObjective(GridNode objective)
@@ -198,15 +199,28 @@ public bool MoveTowardsObjective(GridNode objective)
     List<GridNode> path = pathfinding.FindPath(
         CurrentNode, objective, this
     );
-    if (path == null || path.Count < 2)
+    return MoveAlongPath(path);
+}
+
+public bool MoveAlongPath(List<GridNode> path)
+{
+    if (!CanMove() || pathfinding == null ||
+        path == null || path.Count < 2 ||
+        path[0] != CurrentNode)
+    {
+        return false;
+    }
+
+    TurnManager turnManager = FindFirstObjectByType<TurnManager>();
+    if (turnManager != null && !turnManager.CanUnitAct(this))
         return false;
 
-    int totalCost = 0;
+    float totalCost = 0f;
     int lastReachableIndex = 0;
     for (int i = 1; i < path.Count; i++)
     {
-        int stepCost = GetTerrainCost(path[i].terrainType);
-        if (stepCost == int.MaxValue ||
+        float stepCost = GetMovementStepCost(path[i - 1], path[i]);
+        if (float.IsPositiveInfinity(stepCost) ||
             stepCost > movementPoints - totalCost)
         {
             break;
@@ -470,6 +484,19 @@ private IEnumerator WalkAlongPath(List<GridNode> path)
         }
     }
 
+    public float GetMovementStepCost(GridNode from, GridNode to)
+    {
+        int terrainCost = GetTerrainCost(to.terrainType);
+        if (terrainCost == int.MaxValue)
+            return float.PositiveInfinity;
+
+        bool isDiagonal = from.gridX != to.gridX &&
+                          from.gridZ != to.gridZ;
+        return isDiagonal
+            ? terrainCost * DiagonalMovementCostMultiplier
+            : terrainCost;
+    }
+
     
 public bool CanReach(GridNode destination)
 {
@@ -507,11 +534,12 @@ private bool PathIsWithinMovementPoints(List<GridNode> path)
     if (path == null || path.Count == 0)
         return false;
 
-    int totalCost = 0;
+    float totalCost = 0f;
     for (int i = 1; i < path.Count; i++)
     {
-        int cost = GetTerrainCost(path[i].terrainType);
-        if (cost == int.MaxValue || cost > movementPoints - totalCost)
+        float cost = GetMovementStepCost(path[i - 1], path[i]);
+        if (float.IsPositiveInfinity(cost) ||
+            cost > movementPoints - totalCost)
             return false;
 
         totalCost += cost;

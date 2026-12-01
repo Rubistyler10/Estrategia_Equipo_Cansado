@@ -132,7 +132,7 @@ public class MovementRangeVisualizer : MonoBehaviour
 
         // Como el coste minimo de cada paso es 1, ningun destino puede
         // estar a mas de movementPoints casillas de distancia (8 direcciones).
-        // Evitamos recorrer toda la cuadrícula y recalcular A* cada frame.
+        // Evitamos recorrer toda la cuadrícula y recalcular Dijkstra cada frame.
         GridNode origin = unit.CurrentNode;
         int radius = Mathf.Max(0, unit.movementPoints);
         int minX = Mathf.Max(0, origin.gridX - radius);
@@ -150,7 +150,7 @@ public class MovementRangeVisualizer : MonoBehaviour
                     continue;
 
                 // CanReach es la misma validacion usada en AnimalUnit.Drop:
-                // ruta A*, costes de terreno, obstaculos y puntos de movimiento.
+                // ruta Dijkstra, costes de terreno, obstaculos y puntos de movimiento.
                 if (!unit.CanReach(node))
                     continue;
 

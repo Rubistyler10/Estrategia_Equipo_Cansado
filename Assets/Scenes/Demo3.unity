@@ -28135,7 +28135,7 @@ MonoBehaviour:
   endTurnButton: {fileID: 2200000002}
   currentPlayerText: {fileID: 2200000016}
   player1AI: {fileID: 0}
-  player2AI: {fileID: 0}
+  player2AI: {fileID: 638010024}
   currentPlayerId: 1
   turnNumber: 1
 --- !u!114 &176226986
@@ -87210,7 +87210,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &527022571
 Transform:
   m_ObjectHideFlags: 0
@@ -100881,6 +100881,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: UNIDAD_CAMELLO J2
       objectReference: {fileID: 0}
+    - target: {fileID: 5453390522699991685, guid: 25b315ff0fddd094b803fade7b0048e2, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -105868,6 +105872,51 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 637137263}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &638010023
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 638010025}
+  - component: {fileID: 638010024}
+  m_Layer: 0
+  m_Name: IA_ESTRATEGICA
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &638010024
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 638010023}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dde1b58ba753cc542ab652b6e86309b8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StrategicAIController
+  globalAI: {fileID: 1192658204}
+--- !u!4 &638010025
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 638010023}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -4.2902, y: 0.09291, z: 3.60265}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &638923079
 GameObject:
   m_ObjectHideFlags: 0
@@ -273755,7 +273804,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1772786187
 Transform:
   m_ObjectHideFlags: 0
@@ -331461,7 +331510,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5922607625655625514, guid: 262ab742ac2a91147a1b1e53429220bf, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8523537380936407992, guid: 262ab742ac2a91147a1b1e53429220bf, type: 3}
       propertyPath: m_LocalPosition.x
@@ -331531,3 +331580,4 @@ SceneRoots:
   - {fileID: 97411461}
   - {fileID: 1192658205}
   - {fileID: 285724487}
+  - {fileID: 638010025}

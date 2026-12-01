@@ -5,8 +5,10 @@ public sealed class StrategicAIController : PlayerTurnAgent
 {
     [SerializeField] private GlobalAIController globalAI;
     [Header("Ritmo de la IA")]
-    [SerializeField, Min(0f)] private float pauseBeforeMoveSeconds = 15f;
-    [SerializeField, Min(0f)] private float pauseAfterMoveSeconds = 2f;
+    [SerializeField, Min(0f)] private float pauseBeforeMoveSeconds = 0f;
+    [SerializeField, Min(0f)] private float pauseAfterMoveSeconds = 0f;
+
+    [SerializeField] private bool waitForTurnBanner = false;
 
     private bool playing;
 
@@ -26,7 +28,7 @@ public sealed class StrategicAIController : PlayerTurnAgent
             if (!StillActive(turns, playerId, turnNumber)) yield break;
             WWTurnBanner turnBanner =
                 FindFirstObjectByType<WWTurnBanner>();
-            if (turnBanner != null)
+            if (waitForTurnBanner && turnBanner != null && turnBanner.isActiveAndEnabled)
                 yield return turnBanner.EsperarFinBanner(playerId);
 
             if (!StillActive(turns, playerId, turnNumber)) yield break;
@@ -37,6 +39,7 @@ public sealed class StrategicAIController : PlayerTurnAgent
                 yield break;
             }
             globalAI.EvaluateNow();
+            Debug.Log("[IA ESTRATEGICA] Inicio de decisiones del turno.");
             var context = new StrategicAIContext(turns, globalAI, playerId);
             BehaviourTask readOrders = new ReadStrategicOrdersTask(context);
             readOrders.BindBlackboard(globalAI.SharedBlackboard);

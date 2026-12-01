@@ -78,8 +78,23 @@ public class UnitCreationUI : MonoBehaviour
                 () => CrearAnimal(AnimalType.Camello));
     }
 
+    private bool IsHumanTurn()
+    {
+        return turnManager == null || (!turnManager.IsGameOver &&
+            (turnManager.currentPlayerId == 1 ? turnManager.player1AI : turnManager.player2AI) == null);
+    }
+
     private void Update()
     {
+        bool human = IsHumanTurn();
+        if (botonAbrir != null) botonAbrir.interactable = human;
+        if (!human)
+        {
+            if (hudSwitcher != null && hudSwitcher.hudReclutarUnidad != null &&
+                hudSwitcher.hudReclutarUnidad.activeSelf) CerrarPanel();
+            return;
+        }
+
         if (hudSwitcher == null ||
             hudSwitcher.hudReclutarUnidad == null ||
             !hudSwitcher.hudReclutarUnidad.activeSelf)
@@ -175,6 +190,7 @@ public class UnitCreationUI : MonoBehaviour
 
     public void AbrirPanel()
     {
+        if (!IsHumanTurn()) return;
         if (hudSwitcher == null ||
             resourceUI == null ||
             resourceManager == null ||
@@ -201,6 +217,7 @@ public class UnitCreationUI : MonoBehaviour
 
     private void CrearAnimal(AnimalType tipo)
     {
+        if (!IsHumanTurn()) return;
         if (resourceUI == null ||
             resourceManager == null ||
             unitSpawner == null)

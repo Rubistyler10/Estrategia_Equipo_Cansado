@@ -85232,7 +85232,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5922607625655625514, guid: 262ab742ac2a91147a1b1e53429220bf, type: 3}
       propertyPath: m_Name
-      value: UNIDAD_TIGRE (1)
+      value: UNIDAD_TERMITIGRE
+      objectReference: {fileID: 0}
+    - target: {fileID: 5922607625655625514, guid: 262ab742ac2a91147a1b1e53429220bf, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8523537380936407992, guid: 262ab742ac2a91147a1b1e53429220bf, type: 3}
       propertyPath: m_LocalPosition.x
@@ -87210,7 +87214,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &527022571
 Transform:
   m_ObjectHideFlags: 0
@@ -250035,6 +250039,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: UNIDAD_GORILA2 J1
       objectReference: {fileID: 0}
+    - target: {fileID: 2970158580546697340, guid: bd790c459ad948e4da2ab5b241bf95fa, type: 3}
+      propertyPath: playerId
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 7413882325493496071, guid: bd790c459ad948e4da2ab5b241bf95fa, type: 3}
       propertyPath: m_LocalPosition.x
       value: 14.59
@@ -256020,6 +256028,10 @@ PrefabInstance:
     - target: {fileID: 2241985062978645317, guid: bd790c459ad948e4da2ab5b241bf95fa, type: 3}
       propertyPath: m_Name
       value: UNIDAD_GORILA J1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2970158580546697340, guid: bd790c459ad948e4da2ab5b241bf95fa, type: 3}
+      propertyPath: playerId
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7413882325493496071, guid: bd790c459ad948e4da2ab5b241bf95fa, type: 3}
       propertyPath: m_LocalPosition.x
@@ -273808,7 +273820,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &1772786187
 Transform:
   m_ObjectHideFlags: 0

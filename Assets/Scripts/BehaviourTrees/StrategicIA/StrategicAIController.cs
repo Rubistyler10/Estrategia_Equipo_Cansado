@@ -5,7 +5,7 @@ public sealed class StrategicAIController : PlayerTurnAgent
 {
     [SerializeField] private GlobalAIController globalAI;
     [Header("Ritmo de la IA")]
-    [SerializeField, Min(0f)] private float pauseBeforeMoveSeconds = 0f;
+    [SerializeField, Min(0f)] private float pauseBeforeMoveSeconds = 1f;
     [SerializeField, Min(0f)] private float pauseAfterMoveSeconds = 0f;
 
     [SerializeField] private bool waitForTurnBanner = false;
@@ -38,42 +38,62 @@ public sealed class StrategicAIController : PlayerTurnAgent
                 Debug.LogError("[IA ESTRATEGICA] Falta GlobalAIController compatible con el jugador activo. Se cede el turno.");
                 yield break;
             }
+            // Single evaluation per AI turn; Global automatic evaluation should be off in Inspector.
             globalAI.EvaluateNow();
-            Debug.Log("[IA ESTRATEGICA] Inicio de decisiones del turno.");
             var context = new StrategicAIContext(turns, globalAI, playerId);
-            BehaviourTask root = new Sequencer(
-                new ReadStrategicOrdersTask(context),
-                new Selector(new SelectResourceCollectorTask(context), new NoStrategicActionTask()));
+            BehaviourTask prepare = new ReadStrategicOrdersTask(context);
+            prepare.BindBlackboard(globalAI.SharedBlackboard);
+            if (prepare.Run() != BehaviourTask.TerminationType.SUCCESS) yield break;
+            BehaviourTask root = new Selector(new SelectNextStrategicActionTask(context), new NoStrategicActionTask());
             root.BindBlackboard(globalAI.SharedBlackboard);
-
-            if (root.Run() != BehaviourTask.TerminationType.SUCCESS || !context.IsActive)
-                yield break;
-            AnimalUnit unit = context.SelectedUnit;
-            if (unit != null && context.Destination != null &&
-                context.TacticalPath != null)
+            CombatSystem combat = FindFirstObjectByType<CombatSystem>();
+            bool recruitmentHandled = false;
+            while (StillActive(turns, playerId, turnNumber))
             {
-                if (pauseBeforeMoveSeconds > 0f)
-                    yield return new WaitForSeconds(pauseBeforeMoveSeconds);
-
-                if (!StillActive(turns, playerId, turnNumber))
-                    yield break;
-
-                if (unit.MoveAlongPath(context.TacticalPath))
+                if (root.Run() != BehaviourTask.TerminationType.SUCCESS) break;
+                AnimalUnit unit = context.SelectedUnit;
+                if (unit == null || context.TacticalPath == null)
                 {
-                    while (unit != null && unit.IsMoving && StillActive(turns, playerId, turnNumber))
-                        yield return null;
-                    if (unit != null && StillActive(turns, playerId, turnNumber))
+                    // Recruitment is a synchronous leaf without a movement selection.
+                    if (context.Recruited && !recruitmentHandled)
                     {
-                        Debug.Log(
-                            $"[IA ESTRATEGICA][MOVIMIENTO COMPLETADO] " +
-                            $"{unit.name} en ({unit.CurrentNode.gridX}, " +
-                            $"{unit.CurrentNode.gridZ}) usando Dijkstra táctico.");
-                        if (pauseAfterMoveSeconds > 0f)
-                            yield return new WaitForSeconds(
-                                pauseAfterMoveSeconds);
+                        recruitmentHandled = true;
+                        yield return null;
+                        continue;
                     }
+                    break;
                 }
-                else Debug.LogWarning("[IA ESTRATEGICA] El movimiento fue rechazado por AnimalUnit.");
+                context.Assigned.Add(unit);
+                if (context.TacticalPath.Count > 1)
+                {
+                    if (pauseBeforeMoveSeconds > 0f) yield return new WaitForSeconds(pauseBeforeMoveSeconds);
+                    if (!StillActive(turns, playerId, turnNumber)) yield break;
+                    if (unit == null || !turns.CanUnitAct(unit) || !unit.MoveAlongPath(context.TacticalPath))
+                    {
+                        Debug.LogWarning("[IA ESTRATEGICA] Movimiento rechazado; se prueba el siguiente objetivo.");
+                        continue;
+                    }
+                    while (unit != null && unit.IsMoving && StillActive(turns, playerId, turnNumber)) yield return null;
+                    if (unit != null && unit.CurrentNode != null)
+                        Debug.Log($"[IA ESTRATEGICA][MOVIMIENTO COMPLETADO] {unit.name} en ({unit.CurrentNode.gridX}, {unit.CurrentNode.gridZ}) usando Dijkstra tactico.");
+                }
+                if (!StillActive(turns, playerId, turnNumber)) yield break;
+                if (combat != null && unit != null && turns.CanUnitAct(unit) && unit.CanAttack() && unit.CurrentNode != null)
+                {
+                    var enemy = context.EnemyTarget;
+                    var enemyBase = context.BaseTarget;
+                    bool attacked = false;
+                    if (enemy != null && !enemy.IsDead && enemy.CurrentHealth > 0 && enemy.CurrentNode != null &&
+                        SelectCombatObjectiveTask.Distance(unit.CurrentNode, enemy.CurrentNode) <= unit.attackRange)
+                        attacked = combat.TryAttack(unit, enemy);
+                    else if (enemyBase != null && !enemyBase.IsDestroyed && enemyBase.CurrentNode != null &&
+                        SelectCombatObjectiveTask.Distance(unit.CurrentNode, enemyBase.CurrentNode) <= unit.attackRange)
+                        attacked = combat.TryAttack(unit, enemyBase);
+                    if (attacked) Debug.Log($"[IA ESTRATEGICA][ATAQUE] {unit.name}");
+                    while (unit != null && unit.IsMoving && StillActive(turns, playerId, turnNumber)) yield return null;
+                }
+                if (pauseAfterMoveSeconds > 0f && StillActive(turns, playerId, turnNumber))
+                    yield return new WaitForSeconds(pauseAfterMoveSeconds);
             }
         }
         finally

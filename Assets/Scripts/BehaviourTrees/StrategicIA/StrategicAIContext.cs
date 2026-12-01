@@ -12,6 +12,7 @@ internal sealed class StrategicAIContext
     public readonly HashSet<AnimalUnit> Reserved = new();
     public AnimalUnit SelectedUnit;
     public GridNode Destination;
+    public List<GridNode> TacticalPath;
 
     public StrategicAIContext(TurnManager turns, GlobalAIController global, int playerId)
     {

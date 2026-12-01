@@ -4,6 +4,10 @@ using UnityEngine;
 public sealed class StrategicAIController : PlayerTurnAgent
 {
     [SerializeField] private GlobalAIController globalAI;
+    [Header("Ritmo de la IA")]
+    [SerializeField, Min(0f)] private float pauseBeforeMoveSeconds = 15f;
+    [SerializeField, Min(0f)] private float pauseAfterMoveSeconds = 2f;
+
     private bool playing;
 
     public override void PlayTurn(TurnManager turnManager)
@@ -19,6 +23,12 @@ public sealed class StrategicAIController : PlayerTurnAgent
         yield return null;
         try
         {
+            if (!StillActive(turns, playerId, turnNumber)) yield break;
+            WWTurnBanner turnBanner =
+                FindFirstObjectByType<WWTurnBanner>();
+            if (turnBanner != null)
+                yield return turnBanner.EsperarFinBanner(playerId);
+
             if (!StillActive(turns, playerId, turnNumber)) yield break;
             if (globalAI == null) globalAI = FindFirstObjectByType<GlobalAIController>();
             if (globalAI == null || globalAI.aiPlayerId != playerId || globalAI.SharedBlackboard == null)
@@ -36,14 +46,29 @@ public sealed class StrategicAIController : PlayerTurnAgent
             if (root.Run() != BehaviourTask.TerminationType.SUCCESS || !context.IsActive)
                 yield break;
             AnimalUnit unit = context.SelectedUnit;
-            if (unit != null && context.Destination != null)
+            if (unit != null && context.Destination != null &&
+                context.TacticalPath != null)
             {
-                if (unit.MoveTowardsObjective(context.Destination))
+                if (pauseBeforeMoveSeconds > 0f)
+                    yield return new WaitForSeconds(pauseBeforeMoveSeconds);
+
+                if (!StillActive(turns, playerId, turnNumber))
+                    yield break;
+
+                if (unit.MoveAlongPath(context.TacticalPath))
                 {
                     while (unit != null && unit.IsMoving && StillActive(turns, playerId, turnNumber))
                         yield return null;
                     if (unit != null && StillActive(turns, playerId, turnNumber))
-                        Debug.Log($"[IA ESTRATEGICA][MOVIMIENTO COMPLETADO] {unit.name} en ({unit.CurrentNode.gridX}, {unit.CurrentNode.gridZ})");
+                    {
+                        Debug.Log(
+                            $"[IA ESTRATEGICA][MOVIMIENTO COMPLETADO] " +
+                            $"{unit.name} en ({unit.CurrentNode.gridX}, " +
+                            $"{unit.CurrentNode.gridZ}) usando Dijkstra táctico.");
+                        if (pauseAfterMoveSeconds > 0f)
+                            yield return new WaitForSeconds(
+                                pauseAfterMoveSeconds);
+                    }
                 }
                 else Debug.LogWarning("[IA ESTRATEGICA] El movimiento fue rechazado por AnimalUnit.");
             }

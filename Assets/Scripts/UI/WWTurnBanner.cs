@@ -22,6 +22,8 @@ public class WWTurnBanner : MonoBehaviour
     private CanvasGroup grupo;
     private int ultimoJugador;
     private bool terminado;
+    private bool bannerEnCurso;
+    private int jugadorDelBanner;
 
     private void Awake()
     {
@@ -49,10 +51,14 @@ public class WWTurnBanner : MonoBehaviour
 
     private IEnumerator MostrarAlComienzo()
     {
+        bannerEnCurso = true;
+        jugadorDelBanner = ultimoJugador;
         yield return new WaitForSecondsRealtime(esperaInicial);
 
         if (!terminado && !turnManager.IsGameOver)
             yield return MostrarBanner(ultimoJugador);
+        else
+            bannerEnCurso = false;
     }
 
     private void Update()
@@ -72,19 +78,47 @@ public class WWTurnBanner : MonoBehaviour
         {
             ultimoJugador = turnManager.currentPlayerId;
             StopAllCoroutines();
+            bannerEnCurso = false;
             StartCoroutine(MostrarBanner(ultimoJugador));
+        }
+    }
+
+    public IEnumerator EsperarFinBanner(int jugador)
+    {
+        while (turnManager != null && !turnManager.IsGameOver &&
+               turnManager.currentPlayerId == jugador)
+        {
+            if (bannerEnCurso && jugadorDelBanner == jugador)
+            {
+                yield return null;
+                continue;
+            }
+
+            if (ultimoJugador != jugador)
+            {
+                yield return null;
+                continue;
+            }
+
+            break;
         }
     }
 
     private IEnumerator MostrarBanner(int jugador)
     {
+        bannerEnCurso = true;
+        jugadorDelBanner = jugador;
         if (bannerImage == null)
+        {
+            bannerEnCurso = false;
             yield break;
+        }
 
         Sprite elegido = jugador == 1 ? bannerJugador1 : bannerJugador2;
         if (elegido == null)
         {
             Debug.LogWarning("WWTurnBanner: falta el sprite del jugador " + jugador);
+            bannerEnCurso = false;
             yield break;
         }
 
@@ -94,6 +128,7 @@ public class WWTurnBanner : MonoBehaviour
         yield return Fundido(0f, 1f, fadeIn);
         yield return new WaitForSecondsRealtime(visibleDurante);
         yield return Fundido(1f, 0f, fadeOut);
+        bannerEnCurso = false;
     }
 
     private IEnumerator Fundido(float desde, float hasta, float segundos)

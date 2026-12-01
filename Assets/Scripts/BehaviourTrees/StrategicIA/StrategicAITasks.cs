@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 using System.Linq;
 
 // Las hojas son sincronas: el controlador espera las animaciones fuera del arbol.
@@ -59,44 +60,77 @@ internal sealed class SelectResourceCollectorTask : BehaviourTask
         }
 
         int bestTurns = int.MaxValue;
-        long bestCost = long.MaxValue;
+        float bestMovementCost = float.PositiveInfinity;
         var available = context.AvailableUnits().ToList();
         Debug.Log($"[IA ESTRATEGICA][DIAGNOSTICO] Unidades disponibles: {available.Count}");
+        context.Global.influenceMap?.Recalculate();
         foreach (AnimalUnit unit in available)
         {
-            if (unit.pathfinding == null) { Debug.LogWarning($"[IA ESTRATEGICA][DIAGNOSTICO] {unit.name}: pathfinding nulo"); continue; }
-            Debug.Log($"[IA ESTRATEGICA][A* INICIO] {unit.name} desde ({unit.CurrentNode.gridX}, {unit.CurrentNode.gridZ}) hasta ({target.gridX}, {target.gridZ}) | MP {unit.movementPoints}");
-            Debug.Log($"[IA ESTRATEGICA][COSTES] Llanura {unit.GetTerrainCost(TerrainType.Plain)} | Desierto {unit.GetTerrainCost(TerrainType.Desert)} | Nieve {unit.GetTerrainCost(TerrainType.Snow)} | Agua {unit.GetTerrainCost(TerrainType.Water)}");
-            System.Collections.Generic.List<GridNode> path;
-            try
+            if (unit.pathfinding == null)
             {
-                path = unit.pathfinding.FindPath(unit.CurrentNode, target, unit);
+                Debug.LogWarning(
+                    $"[IA ESTRATEGICA][DIAGNOSTICO] {unit.name}: Dijkstra nulo");
+                continue;
             }
-            catch (System.Exception exception)
+
+            Debug.Log(
+                $"[IA ESTRATEGICA][DIJKSTRA INICIO] {unit.name} desde " +
+                $"({unit.CurrentNode.gridX}, {unit.CurrentNode.gridZ}) hasta " +
+                $"({target.gridX}, {target.gridZ}) | MP {unit.movementPoints}");
+            List<GridNode> path =
+                unit.pathfinding.FindTacticalPathToAny(
+                    unit.CurrentNode,
+                    new[] { target },
+                    unit,
+                    context.Global.influenceMap,
+                    context.PlayerId,
+                    TacticalPathStyle.Capture,
+                    1f
+                );
+            Debug.Log(
+                $"[IA ESTRATEGICA][DIJKSTRA FIN] Nodos de ruta: " +
+                $"{(path == null ? -1 : path.Count)}");
+            if (path == null || path.Count < 2)
             {
-                Debug.LogError("[IA ESTRATEGICA][A* ERROR] " + exception);
-                throw;
+                Debug.LogWarning(
+                    $"[IA ESTRATEGICA][DIAGNOSTICO] {unit.name}: sin ruta Dijkstra");
+                continue;
             }
-            Debug.Log($"[IA ESTRATEGICA][A* FIN] Nodos de ruta: {(path == null ? -1 : path.Count)}");
-            if (path == null || path.Count < 2) { Debug.LogWarning($"[IA ESTRATEGICA][DIAGNOSTICO] {unit.name}: sin ruta A*"); continue; }
-            long cost = 0;
-            int turns = 1, spent = 0;
+
+            int turns = 1;
+            float spent = 0f;
+            float movementCost = 0f;
             bool valid = true;
             for (int i = 1; i < path.Count; i++)
             {
-                int step = unit.GetTerrainCost(path[i].terrainType);
-                if (step <= 0 || step > unit.movementPoints) { Debug.LogWarning($"[IA ESTRATEGICA][DIAGNOSTICO] {unit.name}: terreno {path[i].terrainType}, coste {step}, MP {unit.movementPoints}, casilla ({path[i].gridX}, {path[i].gridZ})"); valid = false; break; }
-                if (step > unit.movementPoints - spent) { turns++; spent = 0; }
+                float step = unit.GetMovementStepCost(path[i - 1], path[i]);
+                if (float.IsPositiveInfinity(step) ||
+                    step > unit.movementPoints)
+                {
+                    Debug.LogWarning(
+                        $"[IA ESTRATEGICA][DIAGNOSTICO] {unit.name}: paso " +
+                        $"intransitable en ({path[i].gridX}, {path[i].gridZ})");
+                    valid = false;
+                    break;
+                }
+
+                if (step > unit.movementPoints - spent)
+                {
+                    turns++;
+                    spent = 0f;
+                }
                 spent += step;
-                cost += step;
+                movementCost += step;
             }
             if (!valid) continue;
-            if (turns < bestTurns || (turns == bestTurns && cost < bestCost))
+            if (turns < bestTurns ||
+                (turns == bestTurns && movementCost < bestMovementCost))
             {
                 bestTurns = turns;
-                bestCost = cost;
+                bestMovementCost = movementCost;
                 context.SelectedUnit = unit;
                 context.Destination = target;
+                context.TacticalPath = path;
             }
         }
         if (context.SelectedUnit == null)
@@ -104,7 +138,10 @@ internal sealed class SelectResourceCollectorTask : BehaviourTask
             Debug.LogWarning("[IA ESTRATEGICA][DIAGNOSTICO] Ninguna unidad seleccionada tras evaluar rutas.");
             return TerminationType.FAILURE;
         }
-        Debug.Log($"[IA ESTRATEGICA][CAPTURA] {context.SelectedUnit.name} -> ({target.gridX}, {target.gridZ}) | coste {bestCost} | turnos estimados {bestTurns}");
+        Debug.Log(
+            $"[IA ESTRATEGICA][CAPTURA] {context.SelectedUnit.name} -> " +
+            $"({target.gridX}, {target.gridZ}) | coste movimiento " +
+            $"{bestMovementCost} | turnos estimados {bestTurns}");
         return TerminationType.SUCCESS;
     }
 }

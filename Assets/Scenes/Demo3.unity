@@ -105902,6 +105902,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StrategicAIController
   globalAI: {fileID: 1192658204}
+  pauseBeforeMoveSeconds: 1
+  pauseAfterMoveSeconds: 2
 --- !u!4 &638010025
 Transform:
   m_ObjectHideFlags: 0
@@ -233291,11 +233293,12 @@ MonoBehaviour:
   showInfluenceGizmos: 1
   exclusiveVisualization: 1
   displayMode: 0
+  displayLayer: 3
   showInfluenceValues: 1
   maxVisibleInfluence: 5
-  gizmoHeight: 0.15
-  gizmoCellFill: 0.85
-  influenceTransparency: 0.25
+  gizmoHeight: 6
+  gizmoCellFill: 1
+  influenceTransparency: 0.6
   player1Color: {r: 0, g: 0.2, b: 1, a: 1}
   player2Color: {r: 1, g: 0, b: 0, a: 1}
   overlapColor: {r: 0.65, g: 0, b: 1, a: 1}

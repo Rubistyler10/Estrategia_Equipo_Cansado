@@ -33,6 +33,16 @@ public class AnimalDragController : MonoBehaviour
 
     private void Update()
     {
+        // El turno de un agente automatico no admite arrastre humano.
+        if (turnManager != null && (turnManager.IsGameOver ||
+            (turnManager.currentPlayerId == 1 ? turnManager.player1AI : turnManager.player2AI) != null))
+        {
+            if (selectedAnimal != null && !selectedAnimal.IsMoving)
+                selectedAnimal.CancelDrag();
+            selectedAnimal = null;
+            return;
+        }
+
         if (gameCamera == null || gridManager == null ||
             gridManager.ground == null)
             return;

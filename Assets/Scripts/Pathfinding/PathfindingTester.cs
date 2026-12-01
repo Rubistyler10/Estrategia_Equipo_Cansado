@@ -5,7 +5,7 @@ using System.Collections.Generic;
 public class PathfindingTester : MonoBehaviour
 {
     public GridManager gridManager;
-    public AStarPathfinding pathfinding;
+    public DijkstraPathfinding pathfinding;
     public AnimalUnit testAnimal;
 
     public Transform startPoint;
@@ -48,8 +48,8 @@ public class PathfindingTester : MonoBehaviour
             return;
         }
 
-        // Calculamos el camino utilizando A*.
-            path = pathfinding.FindPath(
+        // Calculamos el camino utilizando Dijkstra.
+        path = pathfinding.FindPath(
         startNode,
         targetNode,
         testAnimal

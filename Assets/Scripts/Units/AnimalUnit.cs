@@ -34,6 +34,10 @@ public class AnimalUnit : MonoBehaviour
     public float liftHeight = 0.6f;
     public float walkSpeed = 1.5f;
 
+    [Header("Rotacion de movimiento")]
+    [Min(1f)] public float rotationSpeed = 720f;
+    public float rotationOffset = 0f;
+
     [Header("Estadisticas de movimiento")]
     // These values are configured per prefab rather than inferred from the
     // animal type, making balancing possible without code changes.
@@ -376,16 +380,42 @@ private IEnumerator WalkAlongPath(List<GridNode> path)
 {
     PlayAnimation(walkState);
 
-    // Empezamos en 1 porque el nodo 0 es el origen.
+    // Recorremos las casillas de la ruta.
     for (int i = 1; i < path.Count; i++)
     {
         Vector3 targetPosition =
             GetGroundPosition(path[i]);
 
-        while (Vector3.Distance(
-            transform.position,
-            targetPosition) > 0.01f)
+        // Calculamos la direccion hacia la siguiente casilla.
+        Vector3 direction =
+            targetPosition - transform.position;
+
+        // Evitamos que el animal se incline verticalmente.
+        direction.y = 0f;
+
+        Quaternion targetRotation = transform.rotation;
+
+        if (direction.sqrMagnitude > 0.0001f)
         {
+            targetRotation =
+                Quaternion.LookRotation(direction, Vector3.up)
+                * Quaternion.Euler(0f, rotationOffset, 0f);
+        }
+
+        // Movimiento y rotacion simultaneos.
+        while (
+            Vector3.Distance(
+                transform.position, targetPosition) > 0.01f ||
+            Quaternion.Angle(
+                transform.rotation, targetRotation) > 0.1f
+        )
+        {
+            transform.rotation = Quaternion.RotateTowards(
+                transform.rotation,
+                targetRotation,
+                rotationSpeed * Time.deltaTime
+            );
+
             transform.position = Vector3.MoveTowards(
                 transform.position,
                 targetPosition,
@@ -396,6 +426,7 @@ private IEnumerator WalkAlongPath(List<GridNode> path)
         }
 
         transform.position = targetPosition;
+        transform.rotation = targetRotation;
     }
 
     walkRoutine = null;

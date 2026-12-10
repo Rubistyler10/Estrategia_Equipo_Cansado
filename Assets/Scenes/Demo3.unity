@@ -66346,6 +66346,7 @@ MonoBehaviour:
   dragController: {fileID: 176226983}
   casillaMovimientoAzul: {fileID: 865818522, guid: d70fe6fdab51c25459bfff476457ddb4, type: 3}
   casillaMovimientoRoja: {fileID: 1646343320, guid: 207ae8dd0b8f1524f95bfdc93c6a2220, type: 3}
+  casillaMovimientoCompartida: {fileID: -1354170966, guid: e45bd2d589d21fa4281eba5e53f05911, type: 3}
   casillaDestinoValido: {fileID: -690668156, guid: 78b3642e1cb06254b8f2d60f83028b70, type: 3}
   casillaDestinoInvalido: {fileID: 1390587873, guid: 45baf37584d3e10499985a3bfd4ee0e6, type: 3}
   casillaPrevisualizacion: {fileID: -1420891530, guid: aa5616b6bc584d046b0ddc775bc1fc98, type: 3}

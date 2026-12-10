@@ -22,6 +22,7 @@ public class MovementRangeVisualizer : MonoBehaviour
     [Header("Sprites de alcance de Nerea")]
     public Sprite casillaMovimientoAzul;
     public Sprite casillaMovimientoRoja;
+    public Sprite casillaMovimientoCompartida;
 
     [Header("Sprites de destino durante el arrastre")]
     public Sprite casillaDestinoValido;   // WW_Casilla_Cursor_SI
@@ -46,6 +47,8 @@ public class MovementRangeVisualizer : MonoBehaviour
     private int shownPlayerId = -1;
     private int shownMovementPoints = -1;
     private bool shownMovementAllowed;
+    private int shownBoardSignature;
+    private float nextBoardCheck;
 
     private void Awake()
     {
@@ -93,10 +96,18 @@ public class MovementRangeVisualizer : MonoBehaviour
         }
 
         bool canShowMovement = !isDragging || unit.CanMove();
+        bool boardChanged = false;
+        if (Time.unscaledTime >= nextBoardCheck)
+        {
+            nextBoardCheck = Time.unscaledTime + 0.2f;
+            int signature = GetBoardSignature();
+            boardChanged = signature != shownBoardSignature;
+            shownBoardSignature = signature;
+        }
         if (shownUnit != unit || shownOrigin != unit.CurrentNode ||
             shownPlayerId != owner.playerId ||
             shownMovementPoints != unit.movementPoints ||
-            shownMovementAllowed != canShowMovement)
+            shownMovementAllowed != canShowMovement || boardChanged)
         {
             RebuildRange(unit, owner.playerId, canShowMovement);
         }
@@ -133,6 +144,20 @@ public class MovementRangeVisualizer : MonoBehaviour
         // Como el coste minimo de cada paso es 1, ningun destino puede
         // estar a mas de movementPoints casillas de distancia (8 direcciones).
         // Evitamos recorrer toda la cuadrícula y recalcular Dijkstra cada frame.
+        List<AnimalUnit> enemies = new List<AnimalUnit>();
+        if (casillaMovimientoCompartida != null)
+        {
+            foreach (AnimalUnit other in FindObjectsByType<AnimalUnit>(FindObjectsSortMode.None))
+            {
+                if (other == null || !other.isActiveAndEnabled || other.IsDead ||
+                    other.CurrentNode == null || other.movementPoints <= 0)
+                    continue;
+                PlayerOwnership otherOwner = other.GetComponent<PlayerOwnership>();
+                if (otherOwner != null && otherOwner.playerId != playerId)
+                    enemies.Add(other);
+            }
+        }
+
         GridNode origin = unit.CurrentNode;
         int radius = Mathf.Max(0, unit.movementPoints);
         int minX = Mathf.Max(0, origin.gridX - radius);
@@ -156,8 +181,51 @@ public class MovementRangeVisualizer : MonoBehaviour
 
                 reachableNodes.Add(node);
                 SpriteRenderer cell = GetPooledCell(visibleCells++);
-                PlaceCell(cell, node, sprite, movementOpacity, heightAboveNode);
+                Sprite cellSprite = sprite;
+                foreach (AnimalUnit enemy in enemies)
+                {
+                    int dx = Mathf.Abs(enemy.CurrentNode.gridX - node.gridX);
+                    int dz = Mathf.Abs(enemy.CurrentNode.gridZ - node.gridZ);
+                    if (Mathf.Max(dx, dz) > enemy.movementPoints)
+                        continue;
+                    // Alcance potencial en su propio turno, no permiso de mover ahora.
+                    if (enemy.CanReach(node))
+                    {
+                        cellSprite = casillaMovimientoCompartida;
+                        break;
+                    }
+                }
+                PlaceCell(cell, node, cellSprite, movementOpacity, heightAboveNode);
             }
+        }
+    }
+
+    // Detecta cambios de ocupacion, terreno y unidades sin recalcular rutas cada frame.
+    private int GetBoardSignature()
+    {
+        unchecked
+        {
+            int hash = 17;
+            foreach (GridNode node in gridManager.Grid)
+            {
+                if (node == null) continue;
+                hash = hash * 31 + (node.isWalkable ? 1 : 0);
+                hash = hash * 31 + (int)node.terrainType;
+                hash = hash * 31 + (node.isOccupied ? 1 : 0);
+                hash = hash * 31 + (node.occupant != null ? node.occupant.GetInstanceID() : 0);
+            }
+            foreach (AnimalUnit unit in FindObjectsByType<AnimalUnit>(FindObjectsSortMode.InstanceID))
+            {
+                if (unit == null || !unit.isActiveAndEnabled || unit.IsDead || unit.CurrentNode == null)
+                    continue;
+                PlayerOwnership owner = unit.GetComponent<PlayerOwnership>();
+                hash = hash * 31 + unit.GetInstanceID();
+                hash = hash * 31 + unit.CurrentNode.gridX;
+                hash = hash * 31 + unit.CurrentNode.gridZ;
+                hash = hash * 31 + unit.movementPoints;
+                hash = hash * 31 + (owner != null ? owner.playerId : 0);
+            }
+            return hash;
         }
     }
 

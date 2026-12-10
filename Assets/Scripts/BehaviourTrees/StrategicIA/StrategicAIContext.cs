@@ -8,6 +8,7 @@ internal sealed class StrategicAIContext
     public readonly TurnManager Turns;
     public readonly GlobalAIController Global;
     public readonly int PlayerId;
+    public readonly AnimalUnit ActingUnit;
     public readonly List<KeyValuePair<Blackboard.ObjectiveTypes, Blackboard.ObjectiveData>> Objectives = new();
     public readonly HashSet<AnimalUnit> Reserved = new();
     public readonly HashSet<AnimalUnit> StartingUnits = new();
@@ -31,13 +32,14 @@ internal sealed class StrategicAIContext
     public GridNode Destination;
     public List<GridNode> TacticalPath;
 
-    public StrategicAIContext(TurnManager turns, GlobalAIController global, int playerId)
+    public StrategicAIContext(TurnManager turns, GlobalAIController global, int playerId, AnimalUnit actingUnit = null)
     {
         Turns = turns;
         Global = global;
         PlayerId = playerId;
+        ActingUnit = actingUnit;
         foreach (var unit in Object.FindObjectsByType<AnimalUnit>(FindObjectsSortMode.None))
-            if (turns.CanUnitAct(unit)) StartingUnits.Add(unit);
+            if ((actingUnit == null || unit == actingUnit) && turns.CanUnitAct(unit)) StartingUnits.Add(unit);
     }
 
     public bool IsActive => Turns != null && !Turns.IsGameOver && Turns.IsPlayersTurn(PlayerId);

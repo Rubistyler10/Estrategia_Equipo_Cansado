@@ -21,15 +21,6 @@ internal sealed class ReadStrategicOrdersTask : BehaviourTask
         int aggression = context.Objectives.Where(e => e.Key == Blackboard.ObjectiveTypes.IncreaseAggression).Select(e => e.Value.priority).DefaultIfEmpty(0).Max();
         int caution = context.Objectives.Where(e => e.Key == Blackboard.ObjectiveTypes.DecreaseAggression).Select(e => e.Value.priority).DefaultIfEmpty(0).Max();
         context.AttackRiskWeight = Mathf.Clamp(1f + (caution - aggression) / 200f, 0.5f, 2f);
-        foreach (var hold in context.Global.ResourceHoldOrders)
-        {
-            if (hold.assignedUnit != null && hold.assignedUnit.CurrentNode == hold.targetNode &&
-                context.Turns.CanUnitAct(hold.assignedUnit))
-                {
-                context.Reserved.Add(hold.assignedUnit);
-                Debug.Log($"[IA ESTRATEGICA][MANTENER] {hold.assignedUnit.name} en ({hold.targetNode.gridX}, {hold.targetNode.gridZ})");
-            }
-        }
         foreach (var entry in context.Objectives)
             Debug.Log($"[IA ESTRATEGICA][ORDEN] {entry.Key} | prioridad {entry.Value.priority}");
         Debug.Log($"[IA ESTRATEGICA] Recolectores reservados: {context.Reserved.Count}");
@@ -40,23 +31,23 @@ internal sealed class ReadStrategicOrdersTask : BehaviourTask
 internal sealed class SelectResourceCollectorTask : BehaviourTask
 {
     private readonly StrategicAIContext context;
-    public SelectResourceCollectorTask(StrategicAIContext context) => this.context = context;
+    private readonly GridNode target;
+    public SelectResourceCollectorTask(StrategicAIContext context, GridNode target)
+    { this.context = context; this.target = target; }
 
     public override TerminationType Run()
     {
-        var objective = context.Objectives.FirstOrDefault(e => e.Key == Blackboard.ObjectiveTypes.ControlArea);
-        if (!context.Objectives.Any(e => e.Key == Blackboard.ObjectiveTypes.ControlArea))
+        if (target == null || !target.isWalkable) return TerminationType.FAILURE;
+        var unitAtTarget = context.ActingUnit;
+        if (unitAtTarget != null && unitAtTarget.CurrentNode == target)
         {
-            Debug.LogWarning("[IA ESTRATEGICA][DIAGNOSTICO] No existe ControlArea en Blackboard.");
-            return TerminationType.FAILURE;
+            context.SelectedUnit = unitAtTarget;
+            context.SelectedObjective = Blackboard.ObjectiveTypes.ControlArea;
+            context.Destination = target;
+            context.TacticalPath = new List<GridNode> { target };
+            return TerminationType.SUCCESS;
         }
-        GridNode target = objective.Value.targetTile;
-        if (target == null || !target.isWalkable || target.isOccupied)
-        {
-            Debug.LogWarning("[IA ESTRATEGICA][DIAGNOSTICO] Destino nulo, bloqueado u ocupado.");
-            return TerminationType.FAILURE;
-        }
-        Debug.Log($"[IA ESTRATEGICA][DIAGNOSTICO] Destino ControlArea: ({target.gridX}, {target.gridZ})");
+        if (target.isOccupied) return TerminationType.FAILURE;
 
         int bestTurns = int.MaxValue;
         float bestMovementCost = float.PositiveInfinity;
@@ -190,7 +181,7 @@ internal sealed class SelectCombatObjectiveTask : BehaviourTask
             if (type == Blackboard.ObjectiveTypes.DefendAllyUnit)
             {
                 var ally = data.targetUnit;
-                if (ally == null || ally.IsDead || !context.Turns.CanUnitAct(ally))
+                if (ally == null || ally == context.ActingUnit || ally.IsDead || !context.Turns.CanUnitAct(ally))
                     return TerminationType.FAILURE;
                 target = ally.CurrentNode;
             }
@@ -260,77 +251,6 @@ internal sealed class SelectCombatObjectiveTask : BehaviourTask
         if (context.SelectedUnit == null) return TerminationType.FAILURE;
         Debug.Log($"[IA ESTRATEGICA][{type}] {context.SelectedUnit.name} -> ({context.Destination.gridX}, {context.Destination.gridZ}) | turnos {bestTurns}");
         return TerminationType.SUCCESS;
-    }
-}
-
-// Decorator: record the first attempt only when the selector actually visits the branch.
-internal sealed class AttemptStrategicObjectiveTask : BehaviourTask
-{
-    private readonly StrategicAIContext context;
-    private readonly Blackboard.ObjectiveTypes type;
-    public AttemptStrategicObjectiveTask(StrategicAIContext context,
-        Blackboard.ObjectiveTypes type, BehaviourTask task)
-    {
-        this.context = context;
-        this.type = type;
-        children = new[] { task };
-    }
-    public override TerminationType Run()
-    {
-        if (!context.Attempted.Add(type)) return TerminationType.FAILURE;
-        var result = children[0].Run();
-        if (result == TerminationType.FAILURE)
-            Debug.Log($"[IA ESTRATEGICA][OMITIR] {type}: sin accion viable.");
-        return result;
-    }
-}
-
-// Dynamic selector: Blackboard priorities determine the order of its children.
-internal sealed class SelectNextStrategicActionTask : BehaviourTask
-{
-    private readonly StrategicAIContext context;
-    public SelectNextStrategicActionTask(StrategicAIContext context) => this.context = context;
-
-    private BehaviourTask BuildBranch(KeyValuePair<Blackboard.ObjectiveTypes, Blackboard.ObjectiveData> entry, bool combatOnly)
-    {
-        switch (entry.Key)
-        {
-            case Blackboard.ObjectiveTypes.ControlArea:
-                return combatOnly ? null : new SelectResourceCollectorTask(context);
-            case Blackboard.ObjectiveTypes.ExpandInfluence:
-                return combatOnly ? null : new RecruitStrategicUnitTask(context);
-            case Blackboard.ObjectiveTypes.FocusTile:
-            case Blackboard.ObjectiveTypes.FocusEnemyUnit:
-            case Blackboard.ObjectiveTypes.IncreaseDefence:
-            case Blackboard.ObjectiveTypes.DefendAllyUnit:
-                return new SelectCombatObjectiveTask(context, entry.Key, entry.Value);
-            default:
-                return null; // aggression modifiers are applied in ReadStrategicOrdersTask
-        }
-    }
-
-    public override TerminationType Run()
-    {
-        context.ClearSelection();
-        var branches = new List<BehaviourTask>();
-        foreach (var entry in context.Objectives)
-        {
-            if (context.Attempted.Contains(entry.Key)) continue;
-            var task = BuildBranch(entry, false);
-            if (task != null)
-                branches.Add(new AttemptStrategicObjectiveTask(context, entry.Key, task));
-        }
-        // After the first pass, allocate remaining troops to combat orders.
-        // Each successful combat branch consumes one previously unassigned unit.
-        foreach (var entry in context.Objectives)
-        {
-            var task = BuildBranch(entry, true);
-            if (task != null) branches.Add(task);
-        }
-        if (branches.Count == 0) return TerminationType.FAILURE;
-        var selector = new Selector(branches.ToArray());
-        selector.BindBlackboard(blackboard);
-        return selector.Run();
     }
 }
 

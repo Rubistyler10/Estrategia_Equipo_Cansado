@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using UnityEngine;
 
 public sealed class StrategicAIController : PlayerTurnAgent
@@ -14,7 +15,7 @@ public sealed class StrategicAIController : PlayerTurnAgent
 
     public override void PlayTurn(TurnManager turnManager)
     {
-        if (playing || turnManager == null || turnManager.IsGameOver) return;
+        if (playing || turnManager == null || turnManager.IsGameOver || turnManager.currentPlayerId != 2) return;
         playing = true;
         StartCoroutine(ExecuteTurn(turnManager, turnManager.currentPlayerId, turnManager.turnNumber));
     }
@@ -40,30 +41,21 @@ public sealed class StrategicAIController : PlayerTurnAgent
             }
             // Single evaluation per AI turn; Global automatic evaluation should be off in Inspector.
             globalAI.EvaluateNow();
-            var context = new StrategicAIContext(turns, globalAI, playerId);
-            BehaviourTask prepare = new ReadStrategicOrdersTask(context);
-            prepare.BindBlackboard(globalAI.SharedBlackboard);
-            if (prepare.Run() != BehaviourTask.TerminationType.SUCCESS) yield break;
-            BehaviourTask root = new Selector(new SelectNextStrategicActionTask(context), new NoStrategicActionTask());
-            root.BindBlackboard(globalAI.SharedBlackboard);
+            // The controller schedules units and handles army-level recruitment only.
+            var recruitmentContext = new StrategicAIContext(turns, globalAI, playerId);
+            var units = recruitmentContext.AvailableUnits().ToArray();
+            var recruit = new RecruitStrategicUnitTask(recruitmentContext);
+            recruit.BindBlackboard(globalAI.SharedBlackboard);
+            recruit.Run();
             CombatSystem combat = FindFirstObjectByType<CombatSystem>();
-            bool recruitmentHandled = false;
-            while (StillActive(turns, playerId, turnNumber))
+            foreach (var unit in units)
             {
-                if (root.Run() != BehaviourTask.TerminationType.SUCCESS) break;
-                AnimalUnit unit = context.SelectedUnit;
-                if (unit == null || context.TacticalPath == null)
-                {
-                    // Recruitment is a synchronous leaf without a movement selection.
-                    if (context.Recruited && !recruitmentHandled)
-                    {
-                        recruitmentHandled = true;
-                        yield return null;
-                        continue;
-                    }
-                    break;
-                }
-                context.Assigned.Add(unit);
+                if (!StillActive(turns, playerId, turnNumber)) yield break;
+                if (unit == null || !unit.isActiveAndEnabled || unit.IsDead || !turns.CanUnitAct(unit)) continue;
+                var brain = unit.GetComponent<UnitStrategicAI>();
+                if (brain == null) brain = unit.gameObject.AddComponent<UnitStrategicAI>();
+                var context = brain.Decide(turns, globalAI);
+                if (context == null || context.TacticalPath == null) continue;
                 if (context.TacticalPath.Count > 1)
                 {
                     if (pauseBeforeMoveSeconds > 0f) yield return new WaitForSeconds(pauseBeforeMoveSeconds);

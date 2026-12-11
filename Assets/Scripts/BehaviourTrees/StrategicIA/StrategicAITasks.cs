@@ -17,6 +17,20 @@ internal sealed class ReadStrategicOrdersTask : BehaviourTask
         context.Objectives.AddRange(blackboard.GetAllObjectives()
             .OrderByDescending(entry => entry.Value.priority).ThenBy(entry => entry.Key));
         context.Reserved.Clear();
+        // La Blackboard es la fuente de verdad para las reservas de recursos.
+        // De esta forma se protege a los recolectores de una reasignacion
+        // accidental y el diagnostico coincide con el de la IA Global.
+        foreach (var hold in blackboard.GetResourceHoldOrders())
+        {
+            AnimalUnit animal = hold.unit;
+            if (animal == null || hold.node == null || !animal.isActiveAndEnabled ||
+                animal.IsDead || animal.CurrentHealth <= 0 || animal.CurrentNode != hold.node ||
+                !animal.TryGetComponent<PlayerOwnership>(out var owner) ||
+                owner.playerId != context.PlayerId)
+                continue;
+
+            context.Reserved.Add(animal);
+        }
         // Aggression orders modify the tactical risk penalty, not movement legality.
         int aggression = context.Objectives.Where(e => e.Key == Blackboard.ObjectiveTypes.IncreaseAggression).Select(e => e.Value.priority).DefaultIfEmpty(0).Max();
         int caution = context.Objectives.Where(e => e.Key == Blackboard.ObjectiveTypes.DecreaseAggression).Select(e => e.Value.priority).DefaultIfEmpty(0).Max();

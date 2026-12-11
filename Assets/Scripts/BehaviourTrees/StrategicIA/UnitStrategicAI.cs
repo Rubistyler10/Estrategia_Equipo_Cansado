@@ -21,15 +21,45 @@ public sealed class UnitStrategicAI : MonoBehaviour
         var unit = GetComponent<AnimalUnit>();
         if (!TryGetComponent<PlayerOwnership>(out var owner) || owner.playerId != 2 ||
             !turns.CanUnitAct(unit) || unit.CurrentNode == null || unit.IsDead) return null;
+        // Si Global ha reservado la unidad para recolectar, conserva la casilla.
+        // El bloqueo de ataque desde zonas de recursos se aplica a ambos jugadores
+        // en AnimalUnit.CanAttack(), incluso si Global no la ha reservado.
+        if (global != null && global.SharedBlackboard != null &&
+            global.SharedBlackboard.TryGetResourceHoldOrder(unit, out var hold) &&
+            hold.node == unit.CurrentNode)
+        {
+            Debug.Log($"[IA INDIVIDUAL][MANTENER RECURSO] {unit.name} en ({hold.node.gridX}, {hold.node.gridZ}) | prioridad {hold.priority}");
+            return null; // Mantener la posicion es una accion valida este turno.
+        }
+
         var context = new StrategicAIContext(turns, global, 2, unit);
         var read = new ReadStrategicOrdersTask(context);
         read.BindBlackboard(global.SharedBlackboard);
         if (read.Run() != BehaviourTask.TerminationType.SUCCESS) return null;
+        var enemyUnits = FindObjectsByType<AnimalUnit>(FindObjectsSortMode.None)
+            .Where(other => other != null && other.isActiveAndEnabled &&
+                !other.IsDead && other.CurrentHealth > 0 && other.CurrentNode != null &&
+                other.TryGetComponent<PlayerOwnership>(out var enemyOwner) && enemyOwner.playerId != 2)
+            .ToArray();
         var options = new List<(Objective type, Data data, float score)>();
         void Add(Objective type, Data data)
         {
             var node = data.targetUnit != null ? data.targetUnit.CurrentNode : data.targetTile;
             if (node == null) return;
+
+            // Una defensa sin amenaza no debe inmovilizar a una tropa cuando
+            // el mando global ha ordenado atacar o capturar.
+            if (type == Objective.IncreaseDefence &&
+                global.LastDecision != GlobalAIController.StrategicDecision.Defend &&
+                global.LastDecision != GlobalAIController.StrategicDecision.PrepareDefense)
+                return;
+            // Proteger un recolector no implica aparcar una escolta junto a el
+            // si no existe un enemigo que amenace esa posicion.
+            if (type == Objective.DefendAllyUnit &&
+                !enemyUnits.Any(enemy =>
+                    SelectCombatObjectiveTask.Distance(enemy.CurrentNode, node) <= 3))
+                return;
+
             float distance = SelectCombatObjectiveTask.Distance(unit.CurrentNode, node);
             float health = (float)unit.CurrentHealth / Mathf.Max(1, unit.maxHealth);
             float score = data.priority * Weight(unit.animalType, type) / (1f + distance * 0.06f);
@@ -46,9 +76,8 @@ public sealed class UnitStrategicAI : MonoBehaviour
         // Local alternatives remain available even if Global publishes only one goal.
         foreach (var zone in FindObjectsByType<ResourceZone>(FindObjectsSortMode.None))
             Add(Objective.ControlArea, new Data(45, 1, turns.turnNumber, zone.GetNode()));
-        foreach (var enemy in FindObjectsByType<AnimalUnit>(FindObjectsSortMode.None))
-            if (!enemy.IsDead && enemy.CurrentHealth > 0 && enemy.TryGetComponent<PlayerOwnership>(out var e) && e.playerId != 2)
-                Add(Objective.FocusEnemyUnit, new Data(50, 1, turns.turnNumber, enemy.CurrentNode, 0, enemy));
+        foreach (var enemy in enemyUnits)
+            Add(Objective.FocusEnemyUnit, new Data(50, 1, turns.turnNumber, enemy.CurrentNode, 0, enemy));
         foreach (var b in FindObjectsByType<PlayerBase>(FindObjectsSortMode.None))
             if (!b.IsDestroyed)
                 Add(b.playerId == 2 ? Objective.IncreaseDefence : Objective.FocusTile,
@@ -70,7 +99,46 @@ public sealed class UnitStrategicAI : MonoBehaviour
         Debug.Log(context.SelectedUnit != null
             ? $"[IA INDIVIDUAL] {unit.name} decide {context.SelectedObjective}"
             : $"[IA INDIVIDUAL] {unit.name} sin accion viable");
-        return context.SelectedUnit == unit ? context : null;
+        if (context.SelectedUnit == unit) return context;
+
+        // Si no pudo realizar ningun objetivo, al menos devuelve un ataque
+        // inmediato si ya hay un enemigo en rango (sin movimiento previo).
+        return ChooseAttackInPlace(turns, global, unit);
+    }
+
+    private static StrategicAIContext ChooseAttackInPlace(
+        TurnManager turns, GlobalAIController global, AnimalUnit unit)
+    {
+        if (unit == null || unit.CurrentNode == null || !unit.CanAttack()) return null;
+        var enemy = Object.FindObjectsByType<AnimalUnit>(FindObjectsSortMode.None)
+            .Where(other => other != null && other.isActiveAndEnabled &&
+                !other.IsDead && other.CurrentHealth > 0 && other.CurrentNode != null &&
+                other.TryGetComponent<PlayerOwnership>(out var owner) && owner.playerId != 2 &&
+                SelectCombatObjectiveTask.Distance(unit.CurrentNode, other.CurrentNode) <= unit.attackRange)
+            // Primero un rival eliminable, luego el que reciba mas dano.
+            .OrderByDescending(other => other.CurrentHealth <= Mathf.Max(0, unit.attack - other.defense))
+            .ThenByDescending(other => Mathf.Max(0, unit.attack - other.defense))
+            .ThenBy(other => other.CurrentHealth)
+            .ThenBy(other => other.CurrentNode.gridX)
+            .ThenBy(other => other.CurrentNode.gridZ)
+            .FirstOrDefault();
+
+        PlayerBase enemyBase = null;
+        if (enemy == null)
+            enemyBase = Object.FindObjectsByType<PlayerBase>(FindObjectsSortMode.None)
+                .FirstOrDefault(b => b != null && !b.IsDestroyed && b.playerId != 2 &&
+                    b.CurrentNode != null &&
+                    SelectCombatObjectiveTask.Distance(unit.CurrentNode, b.CurrentNode) <= unit.attackRange);
+        if (enemy == null && enemyBase == null) return null;
+
+        var result = new StrategicAIContext(turns, global, 2, unit);
+        result.SelectedUnit = unit;
+        result.SelectedObjective = enemy != null ? Objective.FocusEnemyUnit : Objective.FocusTile;
+        result.Destination = unit.CurrentNode;
+        result.TacticalPath = new List<GridNode> { unit.CurrentNode };
+        result.EnemyTarget = enemy;
+        result.BaseTarget = enemyBase;
+        return result;
     }
 
     private float Weight(AnimalType type, Objective objective)

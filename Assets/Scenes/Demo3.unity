@@ -30090,7 +30090,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 191141046}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0.2, z: 0}
   m_LocalScale: {x: 0.5, y: 0.5, z: 0.5}
   m_ConstrainProportionsScale: 1
@@ -31150,7 +31150,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &199817369
 Transform:
   m_ObjectHideFlags: 0
@@ -57127,7 +57127,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &341935972
 Transform:
   m_ObjectHideFlags: 0
@@ -61541,6 +61541,10 @@ PrefabInstance:
     - target: {fileID: 3841327927142387608, guid: 6aa64302fc026a145b173a98fe685b1b, type: 3}
       propertyPath: m_Name
       value: "UNIDAD_JABAL\xCD"
+      objectReference: {fileID: 0}
+    - target: {fileID: 3841327927142387608, guid: 6aa64302fc026a145b173a98fe685b1b, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -103947,7 +103951,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &613348916
 Transform:
   m_ObjectHideFlags: 0
@@ -176136,6 +176140,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: UNIDAD_COCODRILO
       objectReference: {fileID: 0}
+    - target: {fileID: 924265321444632382, guid: 426e2fc45128fca43a566a679a3a7a6b, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1367521436120472719, guid: 426e2fc45128fca43a566a679a3a7a6b, type: 3}
       propertyPath: gridManager
       value: 
@@ -192256,7 +192264,6 @@ MonoBehaviour:
   influenceMap: {fileID: 1490624899}
   resourceManager: {fileID: 982018815}
   aiPlayerId: 2
-  evaluateAutomatically: 0
   showDecisionLogs: 1
   baseAlertDistance: 8
   baseEmergencyDistance: 4
@@ -206103,7 +206110,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1304003414
 Transform:
   m_ObjectHideFlags: 0
@@ -260845,7 +260852,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1670054229
 Transform:
   m_ObjectHideFlags: 0
@@ -264712,6 +264719,10 @@ Transform:
   - {fileID: 1019323697}
   - {fileID: 1438749243}
   - {fileID: 1379474733}
+  - {fileID: 1670054229}
+  - {fileID: 199817369}
+  - {fileID: 341935972}
+  - {fileID: 1304003414}
   - {fileID: 1429006889}
   - {fileID: 204375263}
   - {fileID: 1269625067}
@@ -264720,12 +264731,10 @@ Transform:
   - {fileID: 716991559}
   - {fileID: 1146096879}
   - {fileID: 132044174}
-  - {fileID: 1670054229}
   - {fileID: 321442950}
   - {fileID: 1606994909}
   - {fileID: 1916777962}
   - {fileID: 690305918}
-  - {fileID: 199817369}
   - {fileID: 947920878}
   - {fileID: 708013442}
   - {fileID: 664184557}
@@ -264993,7 +265002,6 @@ Transform:
   - {fileID: 485309213}
   - {fileID: 581677537}
   - {fileID: 2133810849}
-  - {fileID: 341935972}
   - {fileID: 1250856672}
   - {fileID: 1930811805}
   - {fileID: 1217685026}
@@ -265014,7 +265022,6 @@ Transform:
   - {fileID: 1584715060}
   - {fileID: 1335042036}
   - {fileID: 1371186204}
-  - {fileID: 1304003414}
   - {fileID: 1637747976}
   - {fileID: 339828426}
   - {fileID: 857076041}
@@ -274722,7 +274729,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1772786187
 Transform:
   m_ObjectHideFlags: 0
@@ -281473,6 +281480,10 @@ PrefabInstance:
     - target: {fileID: 5453390522699991685, guid: 25b315ff0fddd094b803fade7b0048e2, type: 3}
       propertyPath: m_Name
       value: UNIDAD_CAMELLO
+      objectReference: {fileID: 0}
+    - target: {fileID: 5453390522699991685, guid: 25b315ff0fddd094b803fade7b0048e2, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -300387,7 +300398,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 924265321444632382, guid: 426e2fc45128fca43a566a679a3a7a6b, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1367521436120472719, guid: 426e2fc45128fca43a566a679a3a7a6b, type: 3}
       propertyPath: gridManager
@@ -302259,7 +302270,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1958449887}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0.2, z: 0}
   m_LocalScale: {x: 0.5, y: 0.5, z: 0.5}
   m_ConstrainProportionsScale: 1

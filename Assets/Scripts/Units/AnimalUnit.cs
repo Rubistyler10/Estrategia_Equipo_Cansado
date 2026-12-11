@@ -305,9 +305,27 @@ private bool StartMovement(List<GridNode> path)
         return !IsDead && !HasMovedThisTurn && !HasAttackedThisTurn && !IsMoving;
     }
 
+    // A unit collecting food cannot attack while it remains on the resource
+    // tile. This rule applies equally to both players and all attack paths.
+    // It may still move away; once it leaves the tile, attacking is allowed
+    // again if its attack action is available.
+    public bool IsOnResourceZone()
+    {
+        if (CurrentNode == null)
+            return false;
+
+        foreach (ResourceZone zone in FindObjectsByType<ResourceZone>(FindObjectsSortMode.None))
+        {
+            if (zone != null && zone.GetNode() == CurrentNode)
+                return true;
+        }
+
+        return false;
+    }
+
     public bool CanAttack()
     {
-        return !IsDead && !HasAttackedThisTurn && !IsMoving;
+        return !IsDead && !HasAttackedThisTurn && !IsMoving && !IsOnResourceZone();
     }
 
     public void ResetTurnActions()

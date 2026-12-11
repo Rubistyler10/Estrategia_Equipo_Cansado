@@ -86,9 +86,9 @@ public class GlobalAIController : MonoBehaviour
     public Blackboard SharedBlackboard { get; private set; }
     public event Action<Blackboard> ObjectivesUpdated;
 
-    // La Blackboard del equipo solo permite UNA entrada por ObjectiveTypes.
-    // La lista complementaria permite transmitir varias posiciones a mantener
-    // SIN modificar la Blackboard de Ruben.
+    // Compatibilidad con scripts anteriores: conservamos ResourceHoldOrders.
+    // Desde este paso, las mismas reservas se publican tambien en la Blackboard,
+    // que permite consultar varias unidades y casillas de recoleccion.
     public struct ResourceHoldOrder
     {
         public readonly GridNode targetNode;
@@ -212,6 +212,9 @@ public class GlobalAIController : MonoBehaviour
             string target = data.targetTile != null
                 ? "casilla (" + data.targetTile.gridX + ", " + data.targetTile.gridZ + ")"
                 : data.targetUnit != null ? data.targetUnit.name : "general";
+            if (data.recruitType.HasValue)
+                target = data.recruitType.Value + " | coste " +
+                    data.requiredFood + " alimentos";
             Debug.Log("[IA GLOBAL] " + item.Key + " | prioridad " +
                 data.priority + " | " + target);
         }
@@ -655,9 +658,20 @@ public class GlobalAIController : MonoBehaviour
         // Si faltan alimentos y el objetivo economico es un camello,
         // esperamos a reunir 10; no compramos jabali por ser el mas barato.
         // Una amenaza a la base permite gastar ya en un defensor viable.
+        // Se informa a las IAs y a las herramientas de diagnostico de la
+        // intencion economica. El acto de comprar sigue siendo EXCLUSIVO de
+        // esta IA Global; ninguna IA individual debe repetirlo.
+        int recruitPriority = Weighted(
+            needDefence ? 125 : needEconomy ? 95 : 85,
+            needDefence ? defenseWeight :
+                needEconomy ? resourceWeight : expansionWeight);
+
         if (saveForPreferredRecruit && !needDefence && friendlyCount > 0 &&
             availableFood < candidates[0].cost)
         {
+            SharedBlackboard.SetRecruitmentObjective(
+                candidates[0].type, candidates[0].cost, true,
+                recruitPriority, turnManager.turnNumber);
             RecruitmentStatus = "Ahorrando para " + candidates[0].type +
                 " (" + availableFood + "/" + candidates[0].cost + ")";
             return false;
@@ -669,20 +683,34 @@ public class GlobalAIController : MonoBehaviour
             // UnitSpawner valida las casillas de aparicion, cuota y dinero.
             if (!spawner.CreateUnit(aiPlayerId, candidate.type)) continue;
             LastRecruitedType = candidate.type;
+            SharedBlackboard.SetRecruitmentObjective(
+                candidate.type, candidate.cost, false,
+                recruitPriority, turnManager.turnNumber);
             food = resourceManager.GetFood(aiPlayerId);
             RecruitmentStatus = "Creado " + candidate.type +
                 " por " + candidate.cost + " alimentos";
             Debug.Log("[IA GLOBAL][RECLUTAMIENTO] " + RecruitmentStatus);
             return true;
         }
+
+        // Sin casilla libre/cuota o alimentos insuficientes: registramos que
+        // se quiso comprar, en vez de fingir que el reclutamiento tuvo exito.
+        bool lacksFood = availableFood < candidates[0].cost;
+        SharedBlackboard.SetRecruitmentObjective(
+            candidates[0].type, candidates[0].cost, lacksFood,
+            recruitPriority, turnManager.turnNumber);
         RecruitmentStatus = "Sin compra viable (alimentos/casilla/cuota)";
         return false;
     }
 
-    /// <summary>Consulta publica para que la IA individual respete recolectores reservados.</summary>
+    /// <summary>
+    /// Compatibilidad con las IAs existentes. Las reservas oficiales a ejecutar
+    /// son ahora las de la Blackboard, no una copia independiente.
+    /// </summary>
     public bool IsHoldingResource(AnimalUnit unit)
     {
-        return unit != null && IsReservedCollector(unit);
+        return unit != null && SharedBlackboard != null &&
+               SharedBlackboard.IsResourceCollectorReserved(unit);
     }
 
     private void PublishOrders(int defencePriority, int threatPriority,
@@ -740,16 +768,28 @@ public class GlobalAIController : MonoBehaviour
         }
     }
 
-    // Tarea de arbol distinta de las ramas ofensiva/defensiva:
-    // publica una orden compatible para proteger al primer recolector.
-    // Las instrucciones de quedarse quieto para TODOS estan en holdOrders.
+    // Tarea independiente del arbol: tras evaluar seguridad y economia,
+    // registra TODAS las unidades que deben permanecer recolectando.
     private void PublishResourceRetentionOrders()
     {
-        // PASO 1: conservamos ResourceHoldOrders como lista publica para
-        // no cambiar aun la Blackboard de Ruben. Al final integraremos
-        // las reservas multiples con una ampliacion compatible.
-        if (holdOrders.Count == 0) return;
+        if (SharedBlackboard == null || holdOrders.Count == 0) return;
+
+        foreach (ResourceHoldOrder order in holdOrders)
+            SharedBlackboard.AddResourceHoldOrder(
+                order.assignedUnit, order.targetNode, order.priority);
+
+        // La entrada general sirve para explicar y depurar esta decision;
+        // la lista de la Blackboard identifica CADA unidad reservada.
         ResourceHoldOrder collector = holdOrders[0];
+        SharedBlackboard.SetObjective(Blackboard.ObjectiveTypes.MaintainResource,
+            collector.priority, 1, turnManager.turnNumber,
+            targetTile: collector.targetNode,
+            targetUnit: collector.assignedUnit,
+            overrideExisting: true);
+
+        // Compatibilidad con el objetivo defensivo antiguo. No expresa
+        // por si mismo que el animal deba quedarse quieto; para ello la IA
+        // individual tendra que consultar IsResourceCollectorReserved().
         SharedBlackboard.SetObjective(Blackboard.ObjectiveTypes.DefendAllyUnit,
             collector.priority, 1, turnManager.turnNumber,
             targetTile: collector.targetNode,

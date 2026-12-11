@@ -41,12 +41,11 @@ public sealed class StrategicAIController : PlayerTurnAgent
             }
             // Single evaluation per AI turn; Global automatic evaluation should be off in Inspector.
             globalAI.EvaluateNow();
-            // The controller schedules units and handles army-level recruitment only.
-            var recruitmentContext = new StrategicAIContext(turns, globalAI, playerId);
-            var units = recruitmentContext.AvailableUnits().ToArray();
-            var recruit = new RecruitStrategicUnitTask(recruitmentContext);
-            recruit.BindBlackboard(globalAI.SharedBlackboard);
-            recruit.Run();
+            // El reclutamiento pertenece a la IA GLOBAL y se evalua en
+            // globalAI.EvaluateNow(). Este controlador NO recluta unidades.
+            // Las IAs individuales deciden sus movimientos y ataques.
+            var turnContext = new StrategicAIContext(turns, globalAI, playerId);
+            var units = turnContext.AvailableUnits().ToArray();
             CombatSystem combat = FindFirstObjectByType<CombatSystem>();
             foreach (var unit in units)
             {

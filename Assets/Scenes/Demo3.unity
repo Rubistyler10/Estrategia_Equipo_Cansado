@@ -192256,7 +192256,7 @@ MonoBehaviour:
   influenceMap: {fileID: 1490624899}
   resourceManager: {fileID: 982018815}
   aiPlayerId: 2
-  evaluateAutomatically: 1
+  evaluateAutomatically: 0
   showDecisionLogs: 1
   baseAlertDistance: 8
   baseEmergencyDistance: 4
@@ -192275,6 +192275,11 @@ MonoBehaviour:
   resourceHoldBasePriority: 80
   desiredArmySize: 5
   cheapestRecruitCost: 4
+  recruitAutomatically: 1
+  saveForPreferredRecruit: 1
+  crocodileWaterBonus: 16
+  minCombatUnitsBeforeCamel: 1
+  desiredOccupiedResources: 2
   defenseWeight: 1
   attackWeight: 1
   resourceWeight: 1
@@ -332627,5 +332632,5 @@ SceneRoots:
   - {fileID: 388134341}
   - {fileID: 97411461}
   - {fileID: 1192658205}
-  - {fileID: 285724487}
   - {fileID: 638010025}
+  - {fileID: 285724487}

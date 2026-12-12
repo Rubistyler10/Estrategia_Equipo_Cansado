@@ -11,7 +11,17 @@ public sealed class StrategicAIController : PlayerTurnAgent
 
     [SerializeField] private bool waitForTurnBanner = false;
 
+    [Header("Camara de la IA")]
+    [SerializeField] private StrategyCameraController cameraController;
+
     private bool playing;
+
+    private IEnumerator FocusUnit(AnimalUnit unit)
+    {
+        if (cameraController != null && cameraController.FocusAIUnit(unit) &&
+            cameraController.aiFocusLeadSeconds > 0f)
+            yield return new WaitForSecondsRealtime(cameraController.aiFocusLeadSeconds);
+    }
 
     public override void PlayTurn(TurnManager turnManager)
     {
@@ -47,6 +57,8 @@ public sealed class StrategicAIController : PlayerTurnAgent
             var turnContext = new StrategicAIContext(turns, globalAI, playerId);
             var units = turnContext.AvailableUnits().ToArray();
             CombatSystem combat = FindFirstObjectByType<CombatSystem>();
+            if (cameraController == null)
+                cameraController = FindFirstObjectByType<StrategyCameraController>();
             foreach (var unit in units)
             {
                 if (!StillActive(turns, playerId, turnNumber)) yield break;
@@ -57,6 +69,7 @@ public sealed class StrategicAIController : PlayerTurnAgent
                 if (context == null || context.TacticalPath == null) continue;
                 if (context.TacticalPath.Count > 1)
                 {
+                    yield return FocusUnit(unit);
                     if (pauseBeforeMoveSeconds > 0f) yield return new WaitForSeconds(pauseBeforeMoveSeconds);
                     if (!StillActive(turns, playerId, turnNumber)) yield break;
                     if (unit == null || !turns.CanUnitAct(unit) || !unit.MoveAlongPath(context.TacticalPath))
@@ -73,6 +86,19 @@ public sealed class StrategicAIController : PlayerTurnAgent
                 {
                     var enemy = context.EnemyTarget;
                     var enemyBase = context.BaseTarget;
+                    bool enemyInRange = enemy != null && !enemy.IsDead &&
+                        enemy.CurrentHealth > 0 && enemy.CurrentNode != null &&
+                        SelectCombatObjectiveTask.Distance(unit.CurrentNode, enemy.CurrentNode) <= unit.attackRange;
+                    bool baseInRange = enemyBase != null && !enemyBase.IsDestroyed &&
+                        enemyBase.CurrentNode != null &&
+                        SelectCombatObjectiveTask.Distance(unit.CurrentNode, enemyBase.CurrentNode) <= unit.attackRange;
+                    if (enemyInRange || baseInRange)
+                    {
+                        yield return FocusUnit(unit);
+                        if (!StillActive(turns, playerId, turnNumber)) yield break;
+                        if (unit == null || !turns.CanUnitAct(unit) ||
+                            !unit.CanAttack() || unit.CurrentNode == null) continue;
+                    }
                     bool attacked = false;
                     if (enemy != null && !enemy.IsDead && enemy.CurrentHealth > 0 && enemy.CurrentNode != null &&
                         SelectCombatObjectiveTask.Distance(unit.CurrentNode, enemy.CurrentNode) <= unit.attackRange)

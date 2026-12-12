@@ -48,6 +48,36 @@ public class StrategyCameraController : MonoBehaviour
     public bool followMovingUnit = true;
     public float cinematicZoom = 10f;
 
+    [Header("Seguimiento jugador 2")]
+    public bool followAIUnits = true;
+    [Min(0.1f)] public float aiPositionSmoothness = 8f;
+    [Min(0.1f)] public float aiZoomSmoothness = 7f;
+    [Min(0f)] public float aiFocusLeadSeconds = 0.65f;
+    private AnimalUnit aiTrackedUnit;
+
+    public bool FocusAIUnit(AnimalUnit unit)
+    {
+        if (!isActiveAndEnabled || !followAIUnits || unit == null ||
+            turnManager == null || turnManager.currentPlayerId != 2 ||
+            turnManager.IsGameOver)
+            return false;
+
+        PlayerOwnership owner = unit.GetComponent<PlayerOwnership>();
+        if (owner == null || owner.playerId != 2)
+            return false;
+
+        bool changed = aiTrackedUnit != unit;
+        aiTrackedUnit = unit;
+        trackedUnit = null;
+        initialFocusCancelled = true;
+        targetFocus = unit.transform.position;
+        return changed;
+    }
+
+    private bool IsFollowingAI => followAIUnits && aiTrackedUnit != null &&
+        !aiTrackedUnit.IsDead && turnManager != null &&
+        turnManager.currentPlayerId == 2 && !turnManager.IsGameOver;
+
     private Camera cam;
     private Vector3 currentFocus;
     private Vector3 targetFocus;
@@ -174,10 +204,15 @@ public class StrategyCameraController : MonoBehaviour
         CheckTurnChange();
 
         Vector2 movement = ReadMovement();
-        Vector3 mousePan = ReadMiddlePan();
+        Vector3 mousePan = IsFollowingAI ? Vector3.zero : ReadMiddlePan();
+        if (IsFollowingAI)
+        {
+            middleWasHeld = false;
+            middlePanning = false;
+        }
         bool keyboardMoving = movement.sqrMagnitude > 0.001f;
 
-        if (keyboardMoving || middlePanning)
+        if (!IsFollowingAI && (keyboardMoving || middlePanning))
         {
             initialFocusCancelled = true;
             // Los controles manuales cancelan el seguimiento cinematico.
@@ -207,11 +242,22 @@ public class StrategyCameraController : MonoBehaviour
             ignoreSelectionUntilRelease = false;
         }
 
-        UpdateUnitFocus();
+        if (IsFollowingAI)
+        {
+            targetFocus = aiTrackedUnit.transform.position;
+            targetDistance = tacticalViewActive
+                ? zoomLevels[zoomIndex] : cinematicZoom;
+        }
+        else
+        {
+            aiTrackedUnit = null;
+            UpdateUnitFocus();
+        }
 
         float wheel = ReadScroll();
 
-        if (Mathf.Abs(wheel) > 0.01f && trackedUnit == null)
+        if (Mathf.Abs(wheel) > 0.01f && trackedUnit == null &&
+            (!IsFollowingAI || tacticalViewActive))
         {
             zoomIndex += wheel > 0f ? -1 : 1;
             zoomIndex = Mathf.Clamp(
@@ -235,9 +281,9 @@ public class StrategyCameraController : MonoBehaviour
         float dt = Time.unscaledDeltaTime;
 
         // La seleccion tiene una transicion mas lenta que la navegacion normal.
-        float focusSpeed = trackedUnit != null
+        float focusSpeed = IsFollowingAI ? aiPositionSmoothness : trackedUnit != null
             ? selectionPositionSmoothness : positionSmoothness;
-        float focusZoomSpeed = trackedUnit != null
+        float focusZoomSpeed = IsFollowingAI ? aiZoomSmoothness : trackedUnit != null
             ? selectionZoomSmoothness : zoomSmoothness;
 
         float positionT = 1f -
@@ -278,6 +324,8 @@ public class StrategyCameraController : MonoBehaviour
             return;
 
         previousPlayer = turnManager.currentPlayerId;
+        // Preserve a new AI focus if the agent acted before LateUpdate.
+        if (previousPlayer != 2) aiTrackedUnit = null;
         initialFocusCancelled = true;
         trackedUnit = null;
 

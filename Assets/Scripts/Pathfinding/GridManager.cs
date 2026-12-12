@@ -61,19 +61,49 @@ public class GridManager : MonoBehaviour
                     position.z
                 );
 
+                // Dejar margen para que el collider de una casilla vecina
+                // (0.98 celdas) no bloquee esta.
                 Vector3 halfExtents = new Vector3(
-                    cellSize * 0.48f,
+                    cellSize * 0.45f,
                     0.45f,
-                    cellSize * 0.48f
+                    cellSize * 0.45f
                 );
 
-                bool isWalkable = !Physics.CheckBox(
+                bool hasObstacleOverlap = Physics.CheckBox(
                     checkPosition,
                     halfExtents,
                     Quaternion.identity,
                     obstacleMask,
                     QueryTriggerInteraction.Collide // Incluir triggers de NavigationObstacle.
                 );
+                bool isWalkable = true;
+                if (hasObstacleOverlap)
+                {
+                    // Un collider grande puede solaparse con varias celdas;
+                    // se asigna solo a la casilla de su centro.
+                    Collider[] overlappingColliders = Physics.OverlapBox(
+                        checkPosition,
+                        halfExtents,
+                        Quaternion.identity,
+                        obstacleMask,
+                        QueryTriggerInteraction.Collide
+                    );
+
+                    foreach (Collider obstacle in overlappingColliders)
+                    {
+                        Vector3 obstacleCenter = obstacle.bounds.center;
+                        int obstacleX = Mathf.FloorToInt(
+                            (obstacleCenter.x - startX) / cellSize);
+                        int obstacleZ = Mathf.FloorToInt(
+                            (obstacleCenter.z - startZ) / cellSize);
+
+                        if (obstacleX == x && obstacleZ == z)
+                        {
+                            isWalkable = false;
+                            break;
+                        }
+                    }
+                }
 
                 // DIAGNOSTICO TEMPORAL: identificar los colliders que bloquean
                 // las casillas iniciales del tigre, gorila y cocodrilo.
@@ -182,10 +212,10 @@ public class GridManager : MonoBehaviour
                         if (!neighbor.isWalkable)
                             continue;
 
-                        // vecinos en diagonal, evitar los problemas con las esquinas de los muros
+                        // Evitar cortar una esquina completamente bloqueada.
                         if (dx != 0 && dz != 0)
                         {
-                            if (!grid[x + dx, z].isWalkable ||
+                            if (!grid[x + dx, z].isWalkable &&
                                 !grid[x, z + dz].isWalkable)
                                 continue;
                         }

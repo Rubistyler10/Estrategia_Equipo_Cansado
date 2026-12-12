@@ -249,7 +249,7 @@ public class DijkstraPathfinding : MonoBehaviour
         GridNode vertical =
             gridManager.Grid[from.gridX, to.gridZ];
 
-        return IsBlocked(horizontal, startNode) ||
+        return IsBlocked(horizontal, startNode) &&
                IsBlocked(vertical, startNode);
     }
 

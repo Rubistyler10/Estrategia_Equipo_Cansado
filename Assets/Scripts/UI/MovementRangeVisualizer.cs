@@ -143,18 +143,32 @@ public class MovementRangeVisualizer : MonoBehaviour
 
         // Como el coste minimo de cada paso es 1, ningun destino puede
         // estar a mas de movementPoints casillas de distancia (8 direcciones).
-        // Evitamos recorrer toda la cuadrícula y recalcular Dijkstra cada frame.
+        // Dijkstra calcula el alcance de cada unidad en una sola búsqueda.
+        HashSet<GridNode> movementReachableNodes =
+            unit.pathfinding != null
+                ? unit.pathfinding.FindReachableNodes(
+                    unit.CurrentNode, unit, unit.movementPoints)
+                : new HashSet<GridNode>();
         List<AnimalUnit> enemies = new List<AnimalUnit>();
+        Dictionary<AnimalUnit, HashSet<GridNode>> enemyReachableNodes =
+            new Dictionary<AnimalUnit, HashSet<GridNode>>();
         if (casillaMovimientoCompartida != null)
         {
             foreach (AnimalUnit other in FindObjectsByType<AnimalUnit>(FindObjectsSortMode.None))
             {
                 if (other == null || !other.isActiveAndEnabled || other.IsDead ||
-                    other.CurrentNode == null || other.movementPoints <= 0)
+                    other.CurrentNode == null || other.movementPoints <= 0 ||
+                    other.pathfinding == null)
                     continue;
                 PlayerOwnership otherOwner = other.GetComponent<PlayerOwnership>();
                 if (otherOwner != null && otherOwner.playerId != playerId)
+                {
                     enemies.Add(other);
+                    enemyReachableNodes.Add(
+                        other,
+                        other.pathfinding.FindReachableNodes(
+                            other.CurrentNode, other, other.movementPoints));
+                }
             }
         }
 
@@ -174,9 +188,7 @@ public class MovementRangeVisualizer : MonoBehaviour
                     !node.isWalkable || node.isOccupied)
                     continue;
 
-                // CanReach es la misma validacion usada en AnimalUnit.Drop:
-                // ruta Dijkstra, costes de terreno, obstaculos y puntos de movimiento.
-                if (!unit.CanReach(node))
+                if (!movementReachableNodes.Contains(node))
                     continue;
 
                 reachableNodes.Add(node);
@@ -189,7 +201,7 @@ public class MovementRangeVisualizer : MonoBehaviour
                     if (Mathf.Max(dx, dz) > enemy.movementPoints)
                         continue;
                     // Alcance potencial en su propio turno, no permiso de mover ahora.
-                    if (enemy.CanReach(node))
+                    if (enemyReachableNodes[enemy].Contains(node))
                     {
                         cellSprite = casillaMovimientoCompartida;
                         break;

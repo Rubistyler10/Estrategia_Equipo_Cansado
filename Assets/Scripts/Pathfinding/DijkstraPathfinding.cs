@@ -30,6 +30,31 @@ public class DijkstraPathfinding : MonoBehaviour
         );
     }
 
+    public HashSet<GridNode> FindReachableNodes(
+        GridNode startNode,
+        AnimalUnit animal,
+        float maxCost)
+    {
+        if (gridManager == null || gridManager.Grid == null ||
+            startNode == null || !startNode.isWalkable ||
+            float.IsNaN(maxCost) || maxCost < 0f)
+        {
+            return new HashSet<GridNode>();
+        }
+
+        return RunDijkstra(
+            startNode,
+            new HashSet<GridNode>(),
+            animal,
+            null,
+            0,
+            TacticalPathStyle.Neutral,
+            0f,
+            maxCost,
+            out _
+        );
+    }
+
     public List<GridNode> FindTacticalPathToAny(
         GridNode startNode,
         IEnumerable<GridNode> targetNodes,
@@ -74,6 +99,35 @@ public class DijkstraPathfinding : MonoBehaviour
             return new List<GridNode>();
         }
 
+        RunDijkstra(
+            startNode,
+            targetNodes,
+            animal,
+            influenceMap,
+            playerId,
+            style,
+            influenceWeight,
+            float.PositiveInfinity,
+            out GridNode reachedTarget
+        );
+
+        return reachedTarget != null
+            ? RetracePath(startNode, reachedTarget)
+            : new List<GridNode>();
+    }
+
+    private HashSet<GridNode> RunDijkstra(
+        GridNode startNode,
+        HashSet<GridNode> targetNodes,
+        AnimalUnit animal,
+        InfluenceMap influenceMap,
+        int playerId,
+        TacticalPathStyle style,
+        float influenceWeight,
+        float maxCost,
+        out GridNode reachedTarget)
+    {
+        reachedTarget = null;
         List<GridNode> openList = new List<GridNode>();
         HashSet<GridNode> closedList = new HashSet<GridNode>();
 
@@ -102,12 +156,16 @@ public class DijkstraPathfinding : MonoBehaviour
             }
 
             openList.Remove(currentNode);
+            if (currentNode.gCost > maxCost)
+                break;
+
             closedList.Add(currentNode);
 
             // Hemos llegado al destino.
             if (targetNodes.Contains(currentNode))
             {
-                return RetracePath(startNode, currentNode);
+                reachedTarget = currentNode;
+                break;
             }
 
             // Exploramos los vecinos.
@@ -141,6 +199,8 @@ public class DijkstraPathfinding : MonoBehaviour
                 }
 
                 float newCost = currentNode.gCost + stepCost;
+                if (newCost > maxCost)
+                    continue;
 
                 if (newCost < neighbor.gCost)
                 {
@@ -155,8 +215,7 @@ public class DijkstraPathfinding : MonoBehaviour
             }
         }
 
-        // No se ha encontrado ningún camino.
-        return new List<GridNode>();
+        return closedList;
     }
 
     private float GetTacticalCost(

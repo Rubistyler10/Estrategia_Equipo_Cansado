@@ -1,11 +1,12 @@
 using System.Collections;
+using System.Linq;
 using UnityEngine;
 
 public sealed class StrategicAIController : PlayerTurnAgent
 {
     [SerializeField] private GlobalAIController globalAI;
     [Header("Ritmo de la IA")]
-    [SerializeField, Min(0f)] private float pauseBeforeMoveSeconds = 0f;
+    [SerializeField, Min(0f)] private float pauseBeforeMoveSeconds = 1f;
     [SerializeField, Min(0f)] private float pauseAfterMoveSeconds = 0f;
 
     [SerializeField] private bool waitForTurnBanner = false;
@@ -14,7 +15,7 @@ public sealed class StrategicAIController : PlayerTurnAgent
 
     public override void PlayTurn(TurnManager turnManager)
     {
-        if (playing || turnManager == null || turnManager.IsGameOver) return;
+        if (playing || turnManager == null || turnManager.IsGameOver || turnManager.currentPlayerId != 2) return;
         playing = true;
         StartCoroutine(ExecuteTurn(turnManager, turnManager.currentPlayerId, turnManager.turnNumber));
     }
@@ -38,99 +39,52 @@ public sealed class StrategicAIController : PlayerTurnAgent
                 Debug.LogError("[IA ESTRATEGICA] Falta GlobalAIController compatible con el jugador activo. Se cede el turno.");
                 yield break;
             }
+            // Single evaluation per AI turn; Global automatic evaluation should be off in Inspector.
             globalAI.EvaluateNow();
-            Debug.Log("[IA ESTRATEGICA] Inicio de decisiones del turno.");
-            var context = new StrategicAIContext(turns, globalAI, playerId);
-            BehaviourTask readOrders = new ReadStrategicOrdersTask(context);
-            readOrders.BindBlackboard(globalAI.SharedBlackboard);
-            if (readOrders.Run() != BehaviourTask.TerminationType.SUCCESS ||
-                !context.IsActive)
-                yield break;
-
-            var selectAction = new SelectStrategicActionTask(context);
-            selectAction.BindBlackboard(globalAI.SharedBlackboard);
-            CombatSystem combatSystem =
-                FindFirstObjectByType<CombatSystem>();
-            bool waitedBeforeFirstMove = false;
-
-            while (StillActive(turns, playerId, turnNumber))
+            // El reclutamiento pertenece a la IA GLOBAL y se evalua en
+            // globalAI.EvaluateNow(). Este controlador NO recluta unidades.
+            // Las IAs individuales deciden sus movimientos y ataques.
+            var turnContext = new StrategicAIContext(turns, globalAI, playerId);
+            var units = turnContext.AvailableUnits().ToArray();
+            CombatSystem combat = FindFirstObjectByType<CombatSystem>();
+            foreach (var unit in units)
             {
-                if (selectAction.Run() !=
-                    BehaviourTask.TerminationType.SUCCESS)
-                    break;
-
-                AnimalUnit unit = context.SelectedUnit;
-                context.UsedUnits.Add(unit);
-                context.CompletedObjectives.Add(context.SelectedObjective);
-
-                if (unit == null || context.Destination == null ||
-                    context.TacticalPath == null)
-                    continue;
-
-                bool actionPerformed = TryAttackTarget(
-                    unit, context, combatSystem);
-
-                if (actionPerformed)
+                if (!StillActive(turns, playerId, turnNumber)) yield break;
+                if (unit == null || !unit.isActiveAndEnabled || unit.IsDead || !turns.CanUnitAct(unit)) continue;
+                var brain = unit.GetComponent<UnitStrategicAI>();
+                if (brain == null) brain = unit.gameObject.AddComponent<UnitStrategicAI>();
+                var context = brain.Decide(turns, globalAI);
+                if (context == null || context.TacticalPath == null) continue;
+                if (context.TacticalPath.Count > 1)
                 {
-                    while (unit != null && unit.IsMoving &&
-                           StillActive(turns, playerId, turnNumber))
-                        yield return null;
+                    if (pauseBeforeMoveSeconds > 0f) yield return new WaitForSeconds(pauseBeforeMoveSeconds);
+                    if (!StillActive(turns, playerId, turnNumber)) yield break;
+                    if (unit == null || !turns.CanUnitAct(unit) || !unit.MoveAlongPath(context.TacticalPath))
+                    {
+                        Debug.LogWarning("[IA ESTRATEGICA] Movimiento rechazado; se prueba el siguiente objetivo.");
+                        continue;
+                    }
+                    while (unit != null && unit.IsMoving && StillActive(turns, playerId, turnNumber)) yield return null;
+                    if (unit != null && unit.CurrentNode != null)
+                        Debug.Log($"[IA ESTRATEGICA][MOVIMIENTO COMPLETADO] {unit.name} en ({unit.CurrentNode.gridX}, {unit.CurrentNode.gridZ}) usando Dijkstra tactico.");
                 }
-
-                if (!actionPerformed && context.TacticalPath.Count > 1)
+                if (!StillActive(turns, playerId, turnNumber)) yield break;
+                if (combat != null && unit != null && turns.CanUnitAct(unit) && unit.CanAttack() && unit.CurrentNode != null)
                 {
-                    if (!waitedBeforeFirstMove &&
-                        pauseBeforeMoveSeconds > 0f)
-                    {
-                        yield return new WaitForSeconds(pauseBeforeMoveSeconds);
-                    }
-                    waitedBeforeFirstMove = true;
-
-                    if (!StillActive(turns, playerId, turnNumber))
-                        yield break;
-
-                    if (unit.MoveAlongPath(context.TacticalPath))
-                    {
-                        while (unit != null && unit.IsMoving &&
-                               StillActive(turns, playerId, turnNumber))
-                            yield return null;
-
-                        if (unit != null &&
-                            StillActive(turns, playerId, turnNumber))
-                        {
-                            Debug.Log(
-                                $"[IA ESTRATEGICA][MOVIMIENTO COMPLETADO] " +
-                                $"{context.SelectedObjective}: {unit.name} " +
-                                $"en ({unit.CurrentNode.gridX}, " +
-                                $"{unit.CurrentNode.gridZ}) usando Dijkstra.");
-                            actionPerformed = true;
-                            if (TryAttackTarget(
-                                unit, context, combatSystem))
-                            {
-                                while (unit != null && unit.IsMoving &&
-                                       StillActive(turns, playerId, turnNumber))
-                                    yield return null;
-                            }
-                        }
-                    }
-                    else
-                        Debug.LogWarning(
-                            "[IA ESTRATEGICA] El movimiento fue rechazado " +
-                            "por AnimalUnit.");
+                    var enemy = context.EnemyTarget;
+                    var enemyBase = context.BaseTarget;
+                    bool attacked = false;
+                    if (enemy != null && !enemy.IsDead && enemy.CurrentHealth > 0 && enemy.CurrentNode != null &&
+                        SelectCombatObjectiveTask.Distance(unit.CurrentNode, enemy.CurrentNode) <= unit.attackRange)
+                        attacked = combat.TryAttack(unit, enemy);
+                    else if (enemyBase != null && !enemyBase.IsDestroyed && enemyBase.CurrentNode != null &&
+                        SelectCombatObjectiveTask.Distance(unit.CurrentNode, enemyBase.CurrentNode) <= unit.attackRange)
+                        attacked = combat.TryAttack(unit, enemyBase);
+                    if (attacked) Debug.Log($"[IA ESTRATEGICA][ATAQUE] {unit.name}");
+                    while (unit != null && unit.IsMoving && StillActive(turns, playerId, turnNumber)) yield return null;
                 }
-
-                if (actionPerformed && pauseAfterMoveSeconds > 0f &&
-                    StillActive(turns, playerId, turnNumber))
+                if (pauseAfterMoveSeconds > 0f && StillActive(turns, playerId, turnNumber))
                     yield return new WaitForSeconds(pauseAfterMoveSeconds);
-
-                if (!actionPerformed &&
-                    (context.TargetUnit != null || context.TargetBase != null) &&
-                    combatSystem == null)
-                {
-                    Debug.LogError(
-                        "[IA ESTRATEGICA] No hay CombatSystem; no se puede " +
-                        "ejecutar el objetivo de ataque.");
-                }
             }
         }
         finally
@@ -146,34 +100,4 @@ public sealed class StrategicAIController : PlayerTurnAgent
 
     private static bool StillActive(TurnManager turns, int playerId, int turnNumber)
         => turns != null && !turns.IsGameOver && turns.IsPlayersTurn(playerId) && turns.turnNumber == turnNumber;
-
-    private static bool TryAttackTarget(
-        AnimalUnit attacker, StrategicAIContext context,
-        CombatSystem combatSystem)
-    {
-        if (attacker == null || !attacker.CanAttack() ||
-            combatSystem == null)
-            return false;
-
-        if (context.TargetUnit != null &&
-            IsWithinRange(attacker, context.TargetUnit.CurrentNode))
-            return combatSystem.TryAttack(attacker, context.TargetUnit);
-
-        if (context.TargetBase != null &&
-            IsWithinRange(attacker, context.TargetBase.CurrentNode))
-            return combatSystem.TryAttack(attacker, context.TargetBase);
-
-        return false;
-    }
-
-    private static bool IsWithinRange(AnimalUnit unit, GridNode target)
-    {
-        if (unit.CurrentNode == null || target == null)
-            return false;
-
-        return Mathf.Max(
-            Mathf.Abs(unit.CurrentNode.gridX - target.gridX),
-            Mathf.Abs(unit.CurrentNode.gridZ - target.gridZ)
-        ) <= unit.attackRange;
-    }
 }

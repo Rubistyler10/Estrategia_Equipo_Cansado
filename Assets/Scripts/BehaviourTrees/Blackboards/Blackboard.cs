@@ -16,6 +16,11 @@ public class Blackboard
         ExpandInfluence,
         DefendAllyUnit,
 
+        // Nuevos tipos de IA Global. Se añaden AL FINAL para conservar
+        // los valores anteriores del enum y no afectar a las IAs individuales.
+        MaintainResource,
+        RecruitUnit,
+        SaveForRecruitment,
     }
 
     public struct ObjectiveData
@@ -26,6 +31,9 @@ public class Blackboard
         public GridNode targetTile {get; private set;}
         public int targetAreaRadius {get; private set;}
         public AnimalUnit targetUnit {get; private set;}
+        // Opcionales para reclutamiento. Los objetivos antiguos no los necesitan.
+        public AnimalType? recruitType {get; private set;}
+        public int requiredFood {get; private set;}
 
         public ObjectiveData(
             int priority,
@@ -33,7 +41,9 @@ public class Blackboard
             int turnOfCreation,
             GridNode targetTile = null,
             int targetAreaRadius = 0,
-            AnimalUnit targetUnit = null
+            AnimalUnit targetUnit = null,
+            AnimalType? recruitType = null,
+            int requiredFood = 0
         )
         {
             this.priority = priority;
@@ -42,7 +52,80 @@ public class Blackboard
             this.targetTile = targetTile;
             this.targetAreaRadius = targetAreaRadius;
             this.targetUnit = targetUnit;
+            this.recruitType = recruitType;
+            this.requiredFood = requiredFood;
         }
+    }
+
+    // Reservas de recolectores. No reemplazan los objetivos generales del
+    // diccionario: permiten mantener varias unidades sobre distintos recursos.
+    public struct ResourceHoldData
+    {
+        public AnimalUnit unit { get; private set; }
+        public GridNode node { get; private set; }
+        public int priority { get; private set; }
+
+        public ResourceHoldData(AnimalUnit unit, GridNode node, int priority)
+        {
+            this.unit = unit;
+            this.node = node;
+            this.priority = priority;
+        }
+    }
+
+    private readonly List<ResourceHoldData> resourceHoldOrders =
+        new List<ResourceHoldData>();
+
+    public void AddResourceHoldOrder(AnimalUnit unit, GridNode node, int priority)
+    {
+        if (unit == null || node == null) return;
+
+        // Cada animal puede tener una sola orden de permanencia activa.
+        for (int i = 0; i < resourceHoldOrders.Count; i++)
+        {
+            if (resourceHoldOrders[i].unit != unit) continue;
+            resourceHoldOrders[i] = new ResourceHoldData(unit, node, priority);
+            return;
+        }
+
+        resourceHoldOrders.Add(new ResourceHoldData(unit, node, priority));
+    }
+
+    // Util para las IAs individuales: saber que casilla debe mantener esta unidad.
+    public bool TryGetResourceHoldOrder(AnimalUnit unit, out ResourceHoldData order)
+    {
+        foreach (var item in resourceHoldOrders)
+        {
+            if (item.unit != unit) continue;
+            order = item;
+            return true;
+        }
+        order = default;
+        return false;
+    }
+
+    public void RemoveResourceHoldOrder(AnimalUnit unit)
+    {
+        resourceHoldOrders.RemoveAll(item => item.unit == unit);
+    }
+
+    public bool IsResourceCollectorReserved(AnimalUnit unit)
+    {
+        if (unit == null) return false;
+        foreach (var order in resourceHoldOrders)
+            if (order.unit == unit) return true;
+        return false;
+    }
+
+    public List<ResourceHoldData> GetResourceHoldOrders()
+    {
+        // Copia para evitar modificaciones externas de la Blackboard.
+        return new List<ResourceHoldData>(resourceHoldOrders);
+    }
+
+    public void ClearResourceHoldOrders()
+    {
+        resourceHoldOrders.Clear();
     }
 
     Dictionary<ObjectiveTypes, ObjectiveData> objectives;
@@ -68,7 +151,9 @@ public class Blackboard
         GridNode targetTile = null,
         int targetAreaRadius = 0,
         AnimalUnit targetUnit = null,
-        bool overrideExisting = false
+        bool overrideExisting = false,
+        AnimalType? recruitType = null,
+        int requiredFood = 0
     )
     {
         if (objectives.ContainsKey(type) && !overrideExisting && (priority <= objectives[type].priority))
@@ -83,8 +168,28 @@ public class Blackboard
             turnOfCreation,
             targetTile,
             targetAreaRadius,
-            targetUnit
+            targetUnit,
+            recruitType,
+            requiredFood
         );
+    }
+
+    /// <summary>
+    /// Guarda una intencion ECONOMICA de la IA Global (comprar o ahorrar para un
+    /// animal concreto). NO crea unidades: la IA Global ya usa UnitSpawner.
+    /// Los arboles individuales pueden ignorar estos objetivos sin problema.
+    /// </summary>
+    public void SetRecruitmentObjective(AnimalType animalType, int cost,
+        bool saving, int priority, int currentTurn)
+    {
+        // No tener dos decisiones de compra contradictorias en el mismo turno.
+        objectives.Remove(ObjectiveTypes.RecruitUnit);
+        objectives.Remove(ObjectiveTypes.SaveForRecruitment);
+
+        SetObjective(
+            saving ? ObjectiveTypes.SaveForRecruitment : ObjectiveTypes.RecruitUnit,
+            priority, 1, currentTurn, overrideExisting: true,
+            recruitType: animalType, requiredFood: cost);
     }
 
     /// <summary>
@@ -124,6 +229,9 @@ public class Blackboard
     public void ClearObjectives()
     {
         objectives.Clear();
+        // Todas las ordenes (incluidas las reservas) se regeneran al evaluar
+        // el turno. La IA no conserva ordenes antiguas por accidente.
+        ClearResourceHoldOrders();
     }
     
     public ObjectiveData? GetObjective(ObjectiveTypes type)

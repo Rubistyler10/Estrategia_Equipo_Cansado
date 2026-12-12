@@ -53,15 +53,14 @@ public class GlobalAIController : MonoBehaviour
     [Tooltip("Deja de priorizar camellos cuando hay suficientes recolectores ocupando recursos.")]
     [Min(0)] public int desiredOccupiedResources = 2;
 
-    [Header("Pesos para futura personalidad (Ruben)")]
+    [Header("Pesos de personalidad global")]
     [Range(0.5f, 2f)] public float defenseWeight = 1f;
     [Range(0.5f, 2f)] public float attackWeight = 1f;
     [Range(0.5f, 2f)] public float resourceWeight = 1f;
     [Range(0.5f, 2f)] public float expansionWeight = 1f;
 
-    // Ruben podra cambiar estos pesos sin tocar el arbol ni la Blackboard.
-    // De momento no hay azar en reclutamiento: asi las pruebas son reproducibles.
-    // La personalidad puede modificar estas prioridades en la integracion de Ruben.
+    // Estos pesos se copian a la Blackboard al iniciar y tambien pueden
+    // actualizarse en ejecucion mediante SetPersonalityWeights.
     public void SetPersonalityWeights(float defense, float attack,
         float resource, float expansion)
     {
@@ -69,6 +68,8 @@ public class GlobalAIController : MonoBehaviour
         attackWeight = Mathf.Clamp(attack, 0.5f, 2f);
         resourceWeight = Mathf.Clamp(resource, 0.5f, 2f);
         expansionWeight = Mathf.Clamp(expansion, 0.5f, 2f);
+        if (SharedBlackboard != null)
+            SyncObjectiveWeightsToBlackboard();
     }
 
     private static int Weighted(int priority, float weight)
@@ -142,6 +143,33 @@ public class GlobalAIController : MonoBehaviour
             new RecruitGlobalUnitTask(this)
         );
         root.BindBlackboard(SharedBlackboard);
+    }
+
+    private void Start()
+    {
+        SyncObjectiveWeightsToBlackboard();
+    }
+
+    private void SyncObjectiveWeightsToBlackboard()
+    {
+        if (SharedBlackboard == null) return;
+
+        SharedBlackboard.SetObjectiveWeight(
+            Blackboard.ObjectiveTypes.IncreaseDefence, defenseWeight);
+        SharedBlackboard.SetObjectiveWeight(
+            Blackboard.ObjectiveTypes.FocusEnemyUnit, defenseWeight);
+        SharedBlackboard.SetObjectiveWeight(
+            Blackboard.ObjectiveTypes.DefendAllyUnit, defenseWeight);
+        SharedBlackboard.SetObjectiveWeight(
+            Blackboard.ObjectiveTypes.MaintainResource, resourceWeight);
+        SharedBlackboard.SetObjectiveWeight(
+            Blackboard.ObjectiveTypes.ControlArea, resourceWeight);
+        SharedBlackboard.SetObjectiveWeight(
+            Blackboard.ObjectiveTypes.FocusTile, attackWeight);
+        SharedBlackboard.SetObjectiveWeight(
+            Blackboard.ObjectiveTypes.IncreaseAggression, attackWeight);
+        SharedBlackboard.SetObjectiveWeight(
+            Blackboard.ObjectiveTypes.ExpandInfluence, expansionWeight);
     }
 
     private void OnValidate()
@@ -725,44 +753,93 @@ public class GlobalAIController : MonoBehaviour
             Weighted(Mathf.Max(1, attackPriority - 30), attackWeight), 1, turn,
             overrideExisting: true);
 
+        var optionalObjectives =
+            new System.Collections.Generic.List<WeightedSelector.WeightedTask>();
+
         if (defencePriority > 0)
-        {
-            // En emergencia no permitimos que una personalidad agresiva
-            // convierta la defensa obligatoria de la base en secundaria.
-            int finalDefence = Weighted(defencePriority, defenseWeight);
-            if (dangerCritical) finalDefence = Mathf.Max(150, finalDefence);
-            SharedBlackboard.SetObjective(Blackboard.ObjectiveTypes.IncreaseDefence,
-                finalDefence, 1, turn, targetTile: ownBase.CurrentNode,
-                targetAreaRadius: baseAlertDistance, overrideExisting: true);
-            if (closestThreat != null)
-                SharedBlackboard.SetObjective(Blackboard.ObjectiveTypes.FocusEnemyUnit,
-                    dangerCritical ? Mathf.Max(135, Weighted(threatPriority, defenseWeight))
-                                   : Weighted(threatPriority, defenseWeight),
-                    1, turn, targetUnit: closestThreat,
-                    overrideExisting: true);
-        }
+            optionalObjectives.Add(new WeightedSelector.WeightedTask(
+                new PublishOptionalObjectiveTask(this,
+                    Blackboard.ObjectiveTypes.IncreaseDefence,
+                    defencePriority, threatPriority, attackPriority,
+                    capturePriority, expansionPriority),
+                Blackboard.ObjectiveTypes.IncreaseDefence));
 
         if (bestResourceNode != null)
+            optionalObjectives.Add(new WeightedSelector.WeightedTask(
+                new PublishOptionalObjectiveTask(this,
+                    Blackboard.ObjectiveTypes.ControlArea,
+                    defencePriority, threatPriority, attackPriority,
+                    capturePriority, expansionPriority),
+                Blackboard.ObjectiveTypes.ControlArea));
+
+        if (NeedsReinforcements)
+            optionalObjectives.Add(new WeightedSelector.WeightedTask(
+                new PublishOptionalObjectiveTask(this,
+                    Blackboard.ObjectiveTypes.ExpandInfluence,
+                    defencePriority, threatPriority, attackPriority,
+                    capturePriority, expansionPriority),
+                Blackboard.ObjectiveTypes.ExpandInfluence));
+
+        if (closestThreat != null && defencePriority > 0)
+            optionalObjectives.Add(new WeightedSelector.WeightedTask(
+                new PublishOptionalObjectiveTask(this,
+                    Blackboard.ObjectiveTypes.FocusEnemyUnit,
+                    defencePriority, threatPriority, attackPriority,
+                    capturePriority, expansionPriority),
+                Blackboard.ObjectiveTypes.FocusEnemyUnit));
+
+        var weightedObjectives =
+            new WeightedSelector(optionalObjectives.ToArray());
+        weightedObjectives.BindBlackboard(SharedBlackboard);
+        weightedObjectives.Run();
+    }
+
+    private void PublishOptionalObjective(
+        Blackboard.ObjectiveTypes type,
+        int defencePriority,
+        int threatPriority,
+        int attackPriority,
+        int capturePriority,
+        int expansionPriority)
+    {
+        int turn = turnManager.turnNumber;
+
+        if (type == Blackboard.ObjectiveTypes.IncreaseDefence)
+        {
+            int finalDefence = Weighted(defencePriority, defenseWeight);
+            if (dangerCritical) finalDefence = Mathf.Max(150, finalDefence);
+            SharedBlackboard.SetObjective(type,
+                finalDefence, 1, turn, targetTile: ownBase.CurrentNode,
+                targetAreaRadius: baseAlertDistance, overrideExisting: true);
+        }
+        else if (type == Blackboard.ObjectiveTypes.FocusEnemyUnit &&
+                 closestThreat != null)
+        {
+            SharedBlackboard.SetObjective(type,
+                dangerCritical ? Mathf.Max(135, Weighted(threatPriority, defenseWeight))
+                               : Weighted(threatPriority, defenseWeight),
+                1, turn, targetUnit: closestThreat,
+                overrideExisting: true);
+        }
+        else if (type == Blackboard.ObjectiveTypes.ControlArea &&
+                 bestResourceNode != null)
         {
             int priority = food < lowFoodThreshold
                 ? Mathf.Min(90, capturePriority + 25) : capturePriority;
             priority = Weighted(priority, resourceWeight);
             if (dangerCritical) priority = Mathf.Min(priority, 100);
-            SharedBlackboard.SetObjective(Blackboard.ObjectiveTypes.ControlArea,
+            SharedBlackboard.SetObjective(type,
                 priority, 1, turn, targetTile: bestResourceNode,
                 overrideExisting: true);
         }
-
-        // ExpandInfluence informa a las unidades de la necesidad de ampliar
-        // presencia en el mapa. El reclutamiento se ejecuta en esta IA Global,
-        // separadamente de las decisiones individuales.
-        if (NeedsReinforcements)
+        else if (type == Blackboard.ObjectiveTypes.ExpandInfluence &&
+                 NeedsReinforcements)
         {
             int priority = friendlyCount == 0 ? 110 :
                 (CanAffordRecruitment ? Mathf.Max(expansionPriority, 85) : expansionPriority);
             priority = Weighted(priority, expansionWeight);
             if (dangerCritical) priority = Mathf.Min(priority, 120);
-            SharedBlackboard.SetObjective(Blackboard.ObjectiveTypes.ExpandInfluence,
+            SharedBlackboard.SetObjective(type,
                 priority, 1, turn, targetTile: ownBase.CurrentNode,
                 overrideExisting: true);
         }
@@ -825,6 +902,47 @@ public class GlobalAIController : MonoBehaviour
 
     private static bool ComesBefore(GridNode a, GridNode b) =>
         a.gridX < b.gridX || (a.gridX == b.gridX && a.gridZ < b.gridZ);
+
+    private sealed class PublishOptionalObjectiveTask : BehaviourTask
+    {
+        private readonly GlobalAIController ai;
+        private readonly Blackboard.ObjectiveTypes type;
+        private readonly int defencePriority;
+        private readonly int threatPriority;
+        private readonly int attackPriority;
+        private readonly int capturePriority;
+        private readonly int expansionPriority;
+
+        public PublishOptionalObjectiveTask(
+            GlobalAIController ai,
+            Blackboard.ObjectiveTypes type,
+            int defencePriority,
+            int threatPriority,
+            int attackPriority,
+            int capturePriority,
+            int expansionPriority)
+        {
+            this.ai = ai;
+            this.type = type;
+            this.defencePriority = defencePriority;
+            this.threatPriority = threatPriority;
+            this.attackPriority = attackPriority;
+            this.capturePriority = capturePriority;
+            this.expansionPriority = expansionPriority;
+        }
+
+        public override TerminationType Run()
+        {
+            ai.PublishOptionalObjective(
+                type,
+                defencePriority,
+                threatPriority,
+                attackPriority,
+                capturePriority,
+                expansionPriority);
+            return TerminationType.SUCCESS;
+        }
+    }
 
     private sealed class IsCritical : BehaviourTask
     {

@@ -82,7 +82,7 @@ public sealed class UnitStrategicAI : MonoBehaviour
             if (!b.IsDestroyed)
                 Add(b.playerId == 2 ? Objective.IncreaseDefence : Objective.FocusTile,
                     new Data(b.playerId == 2 ? 35 : 50, 1, turns.turnNumber, b.CurrentNode, 3));
-        var branches = new List<BehaviourTask>();
+        var weightedBranches = new List<WeightedSelector.WeightedTask>();
         foreach (var option in options.OrderByDescending(o => o.score).ThenBy(o => o.type)
                      .ThenBy(o => o.data.targetTile?.gridX ?? 0).ThenBy(o => o.data.targetTile?.gridZ ?? 0))
         {
@@ -90,10 +90,18 @@ public sealed class UnitStrategicAI : MonoBehaviour
             BehaviourTask task = option.type == Objective.ControlArea
                 ? new SelectResourceCollectorTask(context, option.data.targetTile)
                 : new SelectCombatObjectiveTask(context, option.type, option.data);
-            branches.Add(task);
+            weightedBranches.Add(new WeightedSelector.WeightedTask(
+                task,
+                option.type,
+                Weight(unit.animalType, option.type)));
         }
-        branches.Add(new NoStrategicActionTask());
-        root = new Selector(branches.ToArray());
+        weightedBranches.Add(new WeightedSelector.WeightedTask(
+            new NoStrategicActionTask(),
+            Objective.ExpandInfluence,
+            0.25f));
+        root = new WeightedSelector(
+            objective => Weight(unit.animalType, objective),
+            weightedBranches.ToArray());
         root.BindBlackboard(global.SharedBlackboard);
         root.Run();
         Debug.Log(context.SelectedUnit != null

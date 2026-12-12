@@ -156,7 +156,7 @@ internal sealed class NoStrategicActionTask : BehaviourTask
     public override TerminationType Run()
     {
         Debug.Log("[IA ESTRATEGICA] No quedan objetivos viables sin procesar.");
-        return TerminationType.SUCCESS;
+        return TerminationType.FAILURE;
     }
 }
 

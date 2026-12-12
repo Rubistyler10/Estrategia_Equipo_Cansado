@@ -5,6 +5,8 @@ public class Blackboard
 {
     InfluenceMap influenceMap;
     int playerId;
+    private readonly Dictionary<ObjectiveTypes, float> objectiveWeights =
+        new Dictionary<ObjectiveTypes, float>();
     public enum ObjectiveTypes
     {
         IncreaseAggression,
@@ -126,6 +128,16 @@ public class Blackboard
     public void ClearResourceHoldOrders()
     {
         resourceHoldOrders.Clear();
+    }
+
+    public void SetObjectiveWeight(ObjectiveTypes type, float weight)
+    {
+        objectiveWeights[type] = Mathf.Max(0f, weight);
+    }
+
+    public float GetObjectiveWeight(ObjectiveTypes type)
+    {
+        return objectiveWeights.TryGetValue(type, out float weight) ? weight : 1f;
     }
 
     Dictionary<ObjectiveTypes, ObjectiveData> objectives;

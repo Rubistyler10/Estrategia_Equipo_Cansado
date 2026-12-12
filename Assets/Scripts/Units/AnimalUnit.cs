@@ -460,8 +460,26 @@ private IEnumerator WalkAlongPath(List<GridNode> path)
         Vector3 direction = targetPosition - origin;
         direction.y = 0f;
 
-        if (direction.sqrMagnitude > 0.001f)
+        // Face the target before the attack bump, using the movement rotation settings.
+        if (direction.sqrMagnitude > 0.0001f)
+        {
             direction.Normalize();
+            Quaternion targetRotation =
+                Quaternion.LookRotation(direction, Vector3.up)
+                * Quaternion.Euler(0f, rotationOffset, 0f);
+
+            while (Quaternion.Angle(transform.rotation, targetRotation) > 0.1f)
+            {
+                transform.rotation = Quaternion.RotateTowards(
+                    transform.rotation,
+                    targetRotation,
+                    Mathf.Max(1f, rotationSpeed) * Time.deltaTime
+                );
+                yield return null;
+            }
+
+            transform.rotation = targetRotation;
+        }
 
         Vector3 bumpPosition = origin + direction * (gridManager.cellSize * 0.25f);
         float duration = 0.12f;

@@ -83,10 +83,12 @@ MonoBehaviour:
   groundOffset: 0.2
   liftHeight: 0.6
   walkSpeed: 1.5
-  movementPoints: 3
-  plainMovementCost: 1
+  rotationSpeed: 720
+  rotationOffset: 0
+  movementPoints: 5
+  plainMovementCost: 2
   desertMovementCost: 2
-  snowMovementCost: 2
+  snowMovementCost: 3
   waterMovementCost: 1
   maxHealth: 14
   attack: 4

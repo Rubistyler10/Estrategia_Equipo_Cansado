@@ -104596,7 +104596,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &618528405
 RectTransform:
   m_ObjectHideFlags: 0
@@ -104686,8 +104686,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: abeac36ec3b65374aae51ff4ca0cd045, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WWIntroOverlay
-  segundosVisible: 3
-  segundosDesvanecer: 1.25
+  segundosVisible: 2.5
+  segundosDesvanecer: 1
 --- !u!1 &619696283
 GameObject:
   m_ObjectHideFlags: 0
@@ -171499,7 +171499,7 @@ MonoBehaviour:
   rotationSmoothness: 9
   minPitch: 35
   maxPitch: 75
-  initialCenterDelay: 2
+  initialCenterDelay: 4.5
   selectionPositionSmoothness: 2.3
   selectionZoomSmoothness: 2.8
   focusOnSelection: 1

@@ -7968,7 +7968,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c853e7ba0ffc6f742b35e03762a364f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TerrainZone
-  terrainType: 0
+  terrainType: 1
 --- !u!23 &39509840
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -7994,7 +7994,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a04bf78b2e19b5c479b83db4b4c3ac4e, type: 2}
+  - {fileID: 2100000, guid: 13fc22ef4ca7e22479e290124bee58d3, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -8745,7 +8745,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 7a10144a7e9c6a449ab820d45d21ce1a, type: 2}
+  - {fileID: 2100000, guid: 6c6c7a984ef18aa49a651e9632492bf2, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -45143,7 +45143,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c853e7ba0ffc6f742b35e03762a364f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TerrainZone
-  terrainType: 0
+  terrainType: 1
 --- !u!23 &281535711
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -45169,7 +45169,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a04bf78b2e19b5c479b83db4b4c3ac4e, type: 2}
+  - {fileID: 2100000, guid: 13fc22ef4ca7e22479e290124bee58d3, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -51132,7 +51132,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c853e7ba0ffc6f742b35e03762a364f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TerrainZone
-  terrainType: 1
+  terrainType: 0
 --- !u!23 &310516554
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -51158,7 +51158,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 13fc22ef4ca7e22479e290124bee58d3, type: 2}
+  - {fileID: 2100000, guid: a04bf78b2e19b5c479b83db4b4c3ac4e, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -67521,7 +67521,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c853e7ba0ffc6f742b35e03762a364f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TerrainZone
-  terrainType: 0
+  terrainType: 1
 --- !u!23 &393837123
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -67547,7 +67547,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a04bf78b2e19b5c479b83db4b4c3ac4e, type: 2}
+  - {fileID: 2100000, guid: 13fc22ef4ca7e22479e290124bee58d3, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -78250,7 +78250,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c853e7ba0ffc6f742b35e03762a364f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TerrainZone
-  terrainType: 0
+  terrainType: 1
 --- !u!23 &461056808
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -78276,7 +78276,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a04bf78b2e19b5c479b83db4b4c3ac4e, type: 2}
+  - {fileID: 2100000, guid: 13fc22ef4ca7e22479e290124bee58d3, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -128007,7 +128007,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c853e7ba0ffc6f742b35e03762a364f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TerrainZone
-  terrainType: 0
+  terrainType: 1
 --- !u!23 &754779676
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -128033,7 +128033,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a04bf78b2e19b5c479b83db4b4c3ac4e, type: 2}
+  - {fileID: 2100000, guid: 13fc22ef4ca7e22479e290124bee58d3, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -168143,7 +168143,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c853e7ba0ffc6f742b35e03762a364f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TerrainZone
-  terrainType: 0
+  terrainType: 1
 --- !u!23 &1018331551
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -168169,7 +168169,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a04bf78b2e19b5c479b83db4b4c3ac4e, type: 2}
+  - {fileID: 2100000, guid: 13fc22ef4ca7e22479e290124bee58d3, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -175469,7 +175469,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c853e7ba0ffc6f742b35e03762a364f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TerrainZone
-  terrainType: 0
+  terrainType: 1
 --- !u!23 &1069213377
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -175495,7 +175495,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a04bf78b2e19b5c479b83db4b4c3ac4e, type: 2}
+  - {fileID: 2100000, guid: 13fc22ef4ca7e22479e290124bee58d3, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -184423,7 +184423,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 7a10144a7e9c6a449ab820d45d21ce1a, type: 2}
+  - {fileID: 2100000, guid: 6c6c7a984ef18aa49a651e9632492bf2, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -232450,7 +232450,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c853e7ba0ffc6f742b35e03762a364f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TerrainZone
-  terrainType: 0
+  terrainType: 1
 --- !u!23 &1477453441
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -232476,7 +232476,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a04bf78b2e19b5c479b83db4b4c3ac4e, type: 2}
+  - {fileID: 2100000, guid: 13fc22ef4ca7e22479e290124bee58d3, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -250213,7 +250213,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c853e7ba0ffc6f742b35e03762a364f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TerrainZone
-  terrainType: 0
+  terrainType: 1
 --- !u!23 &1600177997
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -250239,7 +250239,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a04bf78b2e19b5c479b83db4b4c3ac4e, type: 2}
+  - {fileID: 2100000, guid: 13fc22ef4ca7e22479e290124bee58d3, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -307513,7 +307513,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c853e7ba0ffc6f742b35e03762a364f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TerrainZone
-  terrainType: 0
+  terrainType: 1
 --- !u!23 &1981133036
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -307539,7 +307539,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a04bf78b2e19b5c479b83db4b4c3ac4e, type: 2}
+  - {fileID: 2100000, guid: 13fc22ef4ca7e22479e290124bee58d3, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -323239,7 +323239,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c853e7ba0ffc6f742b35e03762a364f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TerrainZone
-  terrainType: 1
+  terrainType: 0
 --- !u!23 &2086255862
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -323265,7 +323265,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 13fc22ef4ca7e22479e290124bee58d3, type: 2}
+  - {fileID: 2100000, guid: a04bf78b2e19b5c479b83db4b4c3ac4e, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

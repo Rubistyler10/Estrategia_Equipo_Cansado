@@ -137,6 +137,7 @@ public class AnimalDragController : MonoBehaviour
     private void OnDrawGizmos()
     {
         if (InfluenceMap.SuppressOtherDebugGizmos ||
+            DijkstraPathfinding.SuppressOtherDebugGizmos ||
             selectedAnimal == null || gridManager == null ||
             gridManager.Grid == null || selectedAnimal.CurrentNode == null)
             return;

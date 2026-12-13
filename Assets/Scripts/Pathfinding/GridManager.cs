@@ -268,6 +268,7 @@ public class GridManager : MonoBehaviour
     private void OnDrawGizmosSelected()
     {
         if (InfluenceMap.SuppressOtherDebugGizmos ||
+            DijkstraPathfinding.SuppressOtherDebugGizmos ||
             ground == null || cellSize <= 0f)
             return;
 

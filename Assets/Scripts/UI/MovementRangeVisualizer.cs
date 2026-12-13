@@ -67,6 +67,13 @@ public class MovementRangeVisualizer : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (DijkstraPathfinding.SuppressOtherDebugGizmos ||
+            InfluenceMap.SuppressOtherDebugGizmos)
+        {
+            HideAll();
+            return;
+        }
+
         if (gameCamera == null || gridManager == null ||
             gridManager.Grid == null || gridManager.ground == null)
         {

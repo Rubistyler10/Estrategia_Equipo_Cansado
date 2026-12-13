@@ -74,6 +74,7 @@ public class PathfindingTester : MonoBehaviour
     {
         // Si no hay camino, no dibujamos nada.
         if (InfluenceMap.SuppressOtherDebugGizmos ||
+            DijkstraPathfinding.SuppressOtherDebugGizmos ||
             path == null || path.Count == 0)
             return;
 

@@ -333,6 +333,7 @@ public class InfluenceMap : MonoBehaviour
     {
         if (!showInfluenceGizmos || gridManager == null ||
             gridManager.Grid == null ||
+            DijkstraPathfinding.SuppressOtherDebugGizmos ||
             player1Layers == null || player2Layers == null)
         {
             return;
